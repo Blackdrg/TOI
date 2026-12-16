@@ -1,7 +1,7 @@
 package com.finops.platform.surveillance;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
 import java.time.Instant;
@@ -222,7 +222,7 @@ public class SurveillanceService {
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return String.valueOf(value);
         }
     }

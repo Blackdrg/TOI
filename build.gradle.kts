@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.5.0"
+    id("org.springframework.boot") version "4.1.3"
     id("io.spring.dependency-management") version "1.1.7"
     id("org.cyclonedx.bom") version "2.3.0"
 }
@@ -27,12 +27,12 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
 
     // Database & Migrations
-    implementation("org.flywaydb:flyway-core")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
     // Structured JSON logging (logback)
-    implementation("net.logstash.logback:logstash-logback-encoder:8.1")
+    implementation("net.logstash.logback:logstash-logback-encoder:9.0")
 
     // Low-latency order ring buffer
     implementation("com.lmax:disruptor:4.0.0")
@@ -41,13 +41,14 @@ dependencies {
     implementation("org.springframework.kafka:spring-kafka")
     implementation("org.quickfixj:quickfixj-core:2.3.2")
     implementation("org.quickfixj:quickfixj-messages-fix44:2.3.2")
-    implementation("org.apache.sshd:sshd-sftp:2.14.0")
+    implementation("org.apache.sshd:sshd-sftp:2.20.1")
 
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
-    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.1")
-    testImplementation("net.jqwik:jqwik:1.9.3")
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
+    testImplementation("net.jqwik:jqwik:1.10.2")
     testImplementation("org.testcontainers:junit-jupiter:1.20.4")
     testImplementation("org.testcontainers:postgresql:1.20.4")
     testRuntimeOnly("com.h2database:h2")
