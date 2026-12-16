@@ -1,0 +1,149 @@
+spring:
+  application:
+    name: finops-platform
+  datasource:
+    url: ${FINOPS_DB_URL:jdbc:postgresql://localhost:5432/finops}
+    username: ${FINOPS_DB_USER:finops}
+    password: ${FINOPS_DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+
+finops:
+  reference:
+    currencies:
+      USD:
+        code: USD
+        decimal-places: 2
+        rounding-mode: HALF_EVEN
+      INR:
+        code: INR
+        decimal-places: 2
+        rounding-mode: HALF_EVEN
+      EUR:
+        code: EUR
+        decimal-places: 2
+        rounding-mode: HALF_EVEN
+      JPY:
+        code: JPY
+        decimal-places: 0
+        rounding-mode: HALF_EVEN
+      GBP:
+        code: GBP
+        decimal-places: 2
+        rounding-mode: HALF_EVEN
+    calendars:
+      # Source: NYSE / SEC Rule 15c6-1 (T+1 effective 2024-05-28). 2027+ non-fixed holidays UNVERIFIED.
+      US_EQUITY:
+        time-zone: America/New_York
+        weekend-days: [SATURDAY, SUNDAY]
+        holidays:
+          - 2026-01-01
+          - 2026-01-19
+          - 2026-02-16
+          - 2026-04-03
+          - 2026-05-25
+          - 2026-06-19
+          - 2026-07-03
+          - 2026-09-07
+          - 2026-11-26
+          - 2026-12-25
+          - 2027-01-01
+          - 2027-12-24
+      # Source: NSE / SEBI (T+1 effective 2023-01-27). Lunar/festival dates beyond 2026 UNVERIFIED.
+      IN_EQUITY:
+        time-zone: Asia/Kolkata
+        weekend-days: [SATURDAY, SUNDAY]
+        holidays:
+          - 2026-01-26
+          - 2026-03-03
+          - 2026-03-26
+          - 2026-04-03
+          - 2026-05-01
+          - 2026-08-15
+          - 2026-10-02
+          - 2026-12-25
+          - 2027-01-26
+          - 2027-08-15
+          - 2027-10-02
+      # Source: LSE / CREST (T+2). Bank holidays beyond 2026 UNVERIFIED.
+      UK_EQUITY:
+        time-zone: Europe/London
+        weekend-days: [SATURDAY, SUNDAY]
+        holidays:
+          - 2026-01-01
+          - 2026-04-03
+          - 2026-04-06
+          - 2026-05-04
+          - 2026-05-25
+          - 2026-08-31
+          - 2026-12-25
+          - 2026-12-28
+          - 2027-01-01
+          - 2027-12-27
+      # Source: Euronext / EU CSDR (T+2).
+      EU_EQUITY:
+        time-zone: Europe/Paris
+        weekend-days: [SATURDAY, SUNDAY]
+        holidays:
+          - 2026-01-01
+          - 2026-04-03
+          - 2026-04-06
+          - 2026-05-01
+          - 2026-12-25
+          - 2027-01-01
+          - 2027-12-25
+    settlement-cycles:
+      US_CASH_EQUITY:
+        calendar-id: US_EQUITY
+        days: 1
+      IN_CASH_EQUITY:
+        calendar-id: IN_EQUITY
+        days: 1
+      UK_CASH_EQUITY:
+        calendar-id: UK_EQUITY
+        days: 2
+      EU_CASH_EQUITY:
+        calendar-id: EU_EQUITY
+        days: 2
+  reconciliation:
+    escalation-interval-ms: 300000
+    escalation-owner: ops_checker
+    penalty-rules:
+      USD:
+        daily-penalty-rate: 0.0000
+        annual-financing-rate: 0.0550
+        day-count-basis: 360
+        source: "DTCC/TMPG fail-charge framework (financing rate UNVERIFIED; configure per prime broker)"
+        effective-date: 2026-01-01
+      EUR:
+        daily-penalty-rate: 0.0001
+        annual-financing-rate: 0.0400
+        day-count-basis: 360
+        source: "EU CSDR Art. 7(2) liquid-equity 1.0 bps/day reference (illiquid/SME tiers vary)"
+        effective-date: 2022-02-01
+      INR:
+        daily-penalty-rate: 0.0005
+        annual-financing-rate: 0.0650
+        day-count-basis: 365
+        source: "UNVERIFIED illustrative SEBI/clearing-corp shortage penalty; configure per exchange circular"
+        effective-date: 2026-01-01
+      GBP:
+        daily-penalty-rate: 0.0000
+        annual-financing-rate: 0.0500
+        day-count-basis: 365
+        source: "CREST UK settlement financing estimate (UNVERIFIED; configure per custodian)"
+        effective-date: 2026-01-01

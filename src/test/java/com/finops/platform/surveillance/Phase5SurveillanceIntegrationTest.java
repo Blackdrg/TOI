@@ -1,0 +1,106 @@
+package com.finops.platform.surveillance;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.finops.platform.TestUserBootstrap.class)
+class Phase5SurveillanceIntegrationTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Test
+    void versionsRulesDetectsWashTradeManagesCaseAndProducesRegulatoryReport() throws Exception {
+        // 1. Create and approve a versioned rule (maker != checker)
+        String ruleResp = mockMvc.perform(post("/api/v1/surveillance/rules")
+                        .with(httpBasic("ops_maker", "change-me-maker"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "ruleType": "WASH_TRADE",
+                                  "versionNumber": 1,
+                                  "thresholdJson": "{\\"windowSeconds\\":60}"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn().getResponse().getContentAsString();
+
+        String ruleVersionId = objectMapper.readTree(ruleResp).get("ruleVersionId").asText();
+
+        mockMvc.perform(post("/api/v1/surveillance/rules/" + ruleVersionId + "/approve")
+                        .with(httpBasic("compliance1", "change-me-compliance")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
+
+        // 2. Scan order stream containing a wash trade
+        Instant scanStart = Instant.now().minusSeconds(60);
+        String scanResp = mockMvc.perform(post("/api/v1/surveillance/scan")
+                        .with(httpBasic("compliance1", "change-me-compliance"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "events": [
+                                    {"orderId":"W1","accountId":"ACC-1","instrumentId":"AAPL","traderId":"TR1","side":"BUY","quantity":100,"price":195.0,"eventType":"FILL","isClientOrder":false,"eventTime":"2026-12-16T15:00:00Z"},
+                                    {"orderId":"W2","accountId":"ACC-1","instrumentId":"AAPL","traderId":"TR1","side":"SELL","quantity":100,"price":195.0,"eventType":"FILL","isClientOrder":false,"eventTime":"2026-12-16T15:00:15Z"}
+                                  ],
+                                  "historicalVolumes": [100.0, 105.0, 98.0],
+                                  "marketCloseUtc": "21:00:00",
+                                  "unusualVolumeZThreshold": 3.0
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].alertType").value("WASH_TRADE"))
+                .andExpect(jsonPath("$[0].ruleVersionId").value(ruleVersionId))
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode cases = objectMapper.readTree(scanResp);
+        assertThat(cases).hasSize(1);
+        String caseId = cases.get(0).get("caseId").asText();
+
+        // 3. Compliance officer decides case as CONFIRMED_ABUSE (truePositive=true)
+        mockMvc.perform(post("/api/v1/surveillance/cases/" + caseId + "/decide")
+                        .with(httpBasic("compliance1", "change-me-compliance"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CONFIRMED_ABUSE\",\"truePositive\":true,\"notes\":\"Confirmed self-cross\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED_ABUSE"));
+
+        // 4. Verify precision & recall metrics and regulatory report
+        mockMvc.perform(get("/api/v1/surveillance/metrics")
+                        .with(httpBasic("compliance1", "change-me-compliance"))
+                        .param("totalRealCases", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.precision").value(1.0))
+                .andExpect(jsonPath("$.recall").value(1.0));
+
+        mockMvc.perform(get("/api/v1/surveillance/reports")
+                        .with(httpBasic("compliance1", "change-me-compliance"))
+                        .param("jurisdiction", "SEC_FINRA")
+                        .param("from", scanStart.toString())
+                        .param("to", Instant.now().plusSeconds(60).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reportableCaseCount").value(1));
+    }
+}

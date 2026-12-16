@@ -1,0 +1,9 @@
+build/
+.gradle/
+.jqwik-database
+.env
+*.class
+*.jar
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo

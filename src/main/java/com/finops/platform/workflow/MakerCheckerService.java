@@ -1,0 +1,67 @@
+package com.finops.platform.workflow;
+
+import com.finops.platform.audit.AuditLogService;
+import com.finops.platform.common.BitemporalTimestamp;
+import com.finops.platform.common.DecimalRules;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Enforces four-eyes maker-checker approval on sensitive operations.
+ */
+@Service
+public class MakerCheckerService {
+
+    private final ApprovalRequestRepository repository;
+    private final AuditLogService auditLogService;
+
+    public MakerCheckerService(ApprovalRequestRepository repository, AuditLogService auditLogService) {
+        this.repository = repository;
+        this.auditLogService = auditLogService;
+    }
+
+    @Transactional
+    public ApprovalRequest submit(String requestType, String entityId, String payload, String maker) {
+        DecimalRules.requirePresent(requestType, "requestType");
+        DecimalRules.requirePresent(entityId, "entityId");
+        DecimalRules.requirePresent(payload, "payload");
+        DecimalRules.requirePresent(maker, "maker");
+
+        Instant now = Instant.now();
+        String requestId = UUID.randomUUID().toString();
+        ApprovalRequest request = new ApprovalRequest(
+                requestId, requestType, entityId, payload, maker, new BitemporalTimestamp(now, now));
+        ApprovalRequest saved = repository.save(request);
+
+        auditLogService.record(maker, "APPROVAL_SUBMITTED", "APPROVAL_REQUEST", requestId, payload, now);
+        return saved;
+    }
+
+    @Transactional
+    public ApprovalRequest decide(String requestId, boolean approve, String checker, String reason) {
+        DecimalRules.requirePresent(requestId, "requestId");
+        DecimalRules.requirePresent(checker, "checker");
+
+        ApprovalRequest request = repository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown approval request: " + requestId));
+
+        if (request.getStatus() != ApprovalStatus.PENDING) {
+            throw new IllegalStateException("Approval request already decided: " + request.getStatus());
+        }
+        if (request.getMaker().equalsIgnoreCase(checker)) {
+            throw new IllegalArgumentException("Maker and checker must be different users (four-eyes violation)");
+        }
+
+        Instant now = Instant.now();
+        if (approve) {
+            request.approve(checker, reason, now);
+            auditLogService.record(checker, "APPROVAL_APPROVED", "APPROVAL_REQUEST", requestId, reason, now);
+        } else {
+            request.reject(checker, reason, now);
+            auditLogService.record(checker, "APPROVAL_REJECTED", "APPROVAL_REQUEST", requestId, reason, now);
+        }
+        return repository.save(request);
+    }
+}

@@ -1,0 +1,42 @@
+package com.finops.platform.referencedata;
+
+import com.finops.platform.common.DecimalRules;
+import java.time.Instant;
+import java.time.LocalDate;
+import org.springframework.stereotype.Service;
+
+/**
+ * Computes trade and settlement dates using configured market time zones, holiday calendars, and settlement cycles.
+ */
+@Service
+public class SettlementDateCalculator {
+
+    private final ReferenceConfigProperties config;
+
+    public SettlementDateCalculator(ReferenceConfigProperties config) {
+        this.config = config;
+    }
+
+    public LocalDate tradeDateFor(Instant executionTime, String settlementCycleId) {
+        DecimalRules.requirePresent(executionTime, "executionTime");
+        var cycle = config.requireSettlementCycle(settlementCycleId);
+        var calendar = config.requireCalendar(cycle.getCalendarId());
+        return executionTime.atZone(calendar.zoneId()).toLocalDate();
+    }
+
+    public LocalDate calculateSettlementDate(LocalDate tradeDate, String settlementCycleId) {
+        DecimalRules.requirePresent(tradeDate, "tradeDate");
+        var cycle = config.requireSettlementCycle(settlementCycleId);
+        var calendar = config.requireCalendar(cycle.getCalendarId());
+
+        LocalDate current = tradeDate;
+        int remaining = cycle.getDays();
+        while (remaining > 0) {
+            current = current.plusDays(1);
+            if (calendar.isBusinessDay(current)) {
+                remaining--;
+            }
+        }
+        return current;
+    }
+}

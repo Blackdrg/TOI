@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: finops-platform
+  labels:
+    app: finops-platform
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: finops-platform
+  template:
+    metadata:
+      labels:
+        app: finops-platform
+    spec:
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: finops-platform
+          image: finops-platform:0.1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: FINOPS_DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: finops-config
+                  key: db_url
+            - name: FINOPS_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: finops-db-secret
+                  key: username
+            - name: FINOPS_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: finops-db-secret
+                  key: password
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: finops-platform
+spec:
+  selector:
+    app: finops-platform
+  ports:
+    - port: 80
+      targetPort: 8080
