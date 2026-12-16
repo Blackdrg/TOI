@@ -169,6 +169,24 @@ export class FinOpsApiClient {
     });
   }
 
+  priceOption(payload: {
+    optionType: 'CALL' | 'PUT';
+    spot: number;
+    strike: number;
+    timeYears: number;
+    riskFreeRate: number;
+    volatility: number;
+  }): Promise<{ price: number; delta: number; gamma: number; vega: number; theta: number; rho: number }> {
+    return this.request('/api/v1/risk/options/price', { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  almgrenChriss(payload: { totalQty: number; horizonT: number; kappa: number; numSlices: number }): Promise<number[]> {
+    return this.request('/api/v1/execution/schedule/almgren-chriss', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
   getRegulatoryReport(jurisdiction: string, from: string, to: string): Promise<RegulatoryReport> {
     const q = new URLSearchParams({ jurisdiction, from, to });
     return this.request(`/api/v1/surveillance/reports?${q.toString()}`);
