@@ -3,6 +3,7 @@ package com.finops.platform.security;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
 import java.time.Instant;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,5 +69,19 @@ public class UserManagementService {
         }
         String secret = encryptionService.decrypt(user.getMfaSecretEncrypted());
         return mfaService.verifyCode(secret, totpCode, Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public void assertMfaVerifiedIfEnabled(String username, Integer totpCode) {
+        if (username == null) {
+            return;
+        }
+        userRepository.findById(username).ifPresent(user -> {
+            if (user.isMfaEnabled()) {
+                if (totpCode == null || !verifyMfa(username, totpCode)) {
+                    throw new AccessDeniedException("Valid X-MFA-Code required for MFA-enabled user " + username);
+                }
+            }
+        });
     }
 }

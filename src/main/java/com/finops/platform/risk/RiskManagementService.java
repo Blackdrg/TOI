@@ -21,16 +21,19 @@ public class RiskManagementService {
     private final VarEngine varEngine;
     private final VolatilityAndCorrelationModel volModel;
     private final RiskSimulationRunRepository runRepository;
+    private final RiskLimitRepository limitRepository;
     private final AuditLogService auditLogService;
 
     public RiskManagementService(
             VarEngine varEngine,
             VolatilityAndCorrelationModel volModel,
             RiskSimulationRunRepository runRepository,
+            RiskLimitRepository limitRepository,
             AuditLogService auditLogService) {
         this.varEngine = varEngine;
         this.volModel = volModel;
         this.runRepository = runRepository;
+        this.limitRepository = limitRepository;
         this.auditLogService = auditLogService;
     }
 
@@ -87,6 +90,13 @@ public class RiskManagementService {
 
         RiskSimulationRun saved = runRepository.save(run);
         auditLogService.record(actor, "RISK_VAR_SIMULATED", "RISK_SIMULATION", saved.getRunId(), inputsHash, now);
+
+        limitRepository.findTopByAccountIdOrderByTimestampRecordedTimeDesc(accountId).ifPresent(limit -> {
+            if (saved.getVarAmount().compareTo(limit.getMaxVar99()) > 0) {
+                auditLogService.record(actor, "RISK_VAR_LIMIT_BREACHED", "RISK_LIMIT", limit.getLimitId(),
+                        saved.getVarAmount() + " > " + limit.getMaxVar99(), now);
+            }
+        });
         return saved;
     }
 }

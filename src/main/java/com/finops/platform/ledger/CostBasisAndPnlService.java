@@ -19,7 +19,9 @@ public class CostBasisAndPnlService {
         BigDecimal realisedPnl = BigDecimal.ZERO;
 
         for (Trade trade : trades) {
-            if ("CANCELLED".equals(trade.getStatus()) || trade.getReversalOfTradeId() != null) {
+            if ("CANCELLED".equals(trade.getStatus())
+                    || "AMENDED".equals(trade.getStatus())
+                    || trade.getReversalOfTradeId() != null) {
                 continue;
             }
             BigDecimal qty = trade.getQuantity();

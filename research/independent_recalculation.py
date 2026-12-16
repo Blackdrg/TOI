@@ -6,7 +6,9 @@ and cross-check the Java backend outputs with zero external dependencies.
 
 from __future__ import annotations
 
+import json
 import math
+import pathlib
 import statistics
 
 
@@ -165,6 +167,24 @@ def main() -> None:
     assert abs(sum(slices) - 1000.0) < 1e-9 and slices[0] > slices[-1]
     assert abs(sqrt_market_impact(0.80, 0.02, 10_000.0, 1_000_000.0) - 0.0016) < 1e-12
     assert abs(implementation_shortfall_bps("BUY", 100.0, 100.5) - 50.0) < 1e-9
+
+    # Cross-check against actual Java outputs if snapshot exists
+    snap_path = pathlib.Path(__file__).with_name("java_verification_snapshot.json")
+    if snap_path.exists():
+        java_out = json.loads(snap_path.read_text(encoding="utf-8"))
+        assert abs(java_out["fifoOpenQty"] - open_q) < 1e-6
+        assert abs(java_out["fifoRealisedPnl"] - real_pnl) < 1e-4
+        assert abs(java_out["fifoUnrealisedPnl"] - unreal_pnl) < 1e-4
+        assert abs(java_out["madZScore"] - z_spike) < 1e-6
+        assert abs(java_out["bsCallPrice"] - call) < 1e-5
+        assert abs(java_out["bsCallDelta"] - delta) < 1e-5
+        assert abs(java_out["impliedVol"] - iv) < 1e-5
+        assert abs(java_out["kupiecLrPof"] - kupiec_lr_pof(100, 1, 0.99)) < 1e-6
+        for j_s, p_s in zip(java_out["almgrenChrissSlices"], slices):
+            assert abs(j_s - p_s) < 1e-6
+        assert abs(java_out["sqrtImpact"] - 0.0016) < 1e-9
+        assert abs(java_out["shortfallBps"] - 50.0) < 1e-9
+        print("Cross-checked against actual Java snapshot within tolerance.")
 
     print("Independent Python recalculation PASSED (all 14 formula families verified).")
 

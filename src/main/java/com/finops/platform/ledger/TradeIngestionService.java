@@ -10,6 +10,7 @@ import com.finops.platform.referencedata.Instrument;
 import com.finops.platform.referencedata.InstrumentRepository;
 import com.finops.platform.referencedata.ReferenceConfigProperties;
 import com.finops.platform.referencedata.SettlementDateCalculator;
+import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +37,7 @@ public class TradeIngestionService {
     private final SettlementDateCalculator settlementDateCalculator;
     private final AuditLogService auditLogService;
     private final OutboxService outboxService;
+    private final TenantAccessService tenantAccessService;
 
     public TradeIngestionService(
             TradeRepository tradeRepository,
@@ -46,7 +48,8 @@ public class TradeIngestionService {
             ReferenceConfigProperties referenceConfig,
             SettlementDateCalculator settlementDateCalculator,
             AuditLogService auditLogService,
-            OutboxService outboxService) {
+            OutboxService outboxService,
+            TenantAccessService tenantAccessService) {
         this.tradeRepository = tradeRepository;
         this.cashMovementRepository = cashMovementRepository;
         this.instrumentRepository = instrumentRepository;
@@ -56,6 +59,7 @@ public class TradeIngestionService {
         this.settlementDateCalculator = settlementDateCalculator;
         this.auditLogService = auditLogService;
         this.outboxService = outboxService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @Transactional
@@ -85,8 +89,9 @@ public class TradeIngestionService {
 
         Instrument instrument = instrumentRepository.findById(command.instrumentId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown instrument: " + command.instrumentId()));
-        accountRepository.findById(command.accountId())
+        var account = accountRepository.findById(command.accountId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown account: " + command.accountId()));
+        tenantAccessService.assertCanAccessTenantIfUserExists(actor, account.getTenantId());
         counterpartyRepository.findById(command.counterpartyId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown counterparty: " + command.counterpartyId()));
 

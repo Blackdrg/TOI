@@ -12,5 +12,7 @@ Never commit real secrets or API keys to this repository. Copy `.env.example` to
 | `FINOPS_KAFKA_BOOTSTRAP_SERVERS` | Kafka broker list | `finops.connectors.kafka.enabled=true` |
 | `FINOPS_CLICKHOUSE_URL` | ClickHouse HTTP endpoint | `finops.connectors.timeseries.enabled=true` |
 | `FINOPS_SFTP_HOST` | SFTP custodian/broker host | SFTP connector enabled |
+| `FINOPS_SFTP_PORT` | SFTP port (default `22`) | SFTP connector enabled |
 | `FINOPS_SFTP_USER` | SFTP username | SFTP connector enabled |
-| `FINOPS_SFTP_PRIVATE_KEY_PATH` | Path to SSH private key for SFTP | SFTP connector enabled |
+| `FINOPS_SFTP_PASSWORD` | SFTP password (if not using SSH key) | SFTP password auth |
+| `FINOPS_SFTP_PRIVATE_KEY_PATH` | Path to SSH private key for SFTP | SFTP key auth |

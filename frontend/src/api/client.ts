@@ -120,6 +120,22 @@ export class FinOpsApiClient {
     return this.request('/api/v1/trades', { method: 'POST', body: JSON.stringify(payload) });
   }
 
+  cancelTrade(tradeId: string, reason: string): Promise<unknown> {
+    return this.request(`/api/v1/trades/${tradeId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) });
+  }
+
+  getFifoPnl(accountId: string, instrumentId: string, markPrice: number): Promise<Record<string, number>> {
+    const q = new URLSearchParams({ accountId, instrumentId, markPrice: String(markPrice) });
+    return this.request(`/api/v1/trades/pnl?${q.toString()}`);
+  }
+
+  ingestPriceCsv(sourceName: string, fileName: string, content: string): Promise<Record<string, unknown>> {
+    return this.request('/api/v1/data-quality/ingest', {
+      method: 'POST',
+      body: JSON.stringify({ sourceName, format: 'CSV', fileName, content })
+    });
+  }
+
   getOpenExceptions(): Promise<ReconException[]> {
     return this.request('/api/v1/reconciliation/exceptions/open');
   }
@@ -170,6 +186,25 @@ export class FinOpsApiClient {
     return this.request('/api/v1/execution/kill-switch/activate', {
       method: 'POST',
       body: JSON.stringify({ reason })
+    });
+  }
+
+  cancelOrder(orderId: string, reason: string): Promise<ExecutionOrder> {
+    return this.request(`/api/v1/execution/orders/${orderId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason })
+    });
+  }
+
+  getPendingApprovals(): Promise<Array<{ requestId: string; requestType: string; entityId: string; maker: string; status: string }>> {
+    return this.request('/api/v1/approvals/pending');
+  }
+
+  decideApproval(requestId: string, approve: boolean, reason: string, mfaCode?: number): Promise<unknown> {
+    return this.request(`/api/v1/approvals/${requestId}/decide`, {
+      method: 'POST',
+      headers: mfaCode != null ? { 'X-MFA-Code': String(mfaCode) } : undefined,
+      body: JSON.stringify({ approve, reason })
     });
   }
 

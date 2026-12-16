@@ -23,14 +23,27 @@ public class DataQualityController {
     private final DataCleaningService cleaningService;
     private final CleanedPriceRepository cleanedPriceRepository;
     private final DataConflictRepository conflictRepository;
+    private final com.finops.platform.connectors.SftpConnectorService sftpConnectorService;
 
     public DataQualityController(
             DataCleaningService cleaningService,
             CleanedPriceRepository cleanedPriceRepository,
-            DataConflictRepository conflictRepository) {
+            DataConflictRepository conflictRepository,
+            com.finops.platform.connectors.SftpConnectorService sftpConnectorService) {
         this.cleaningService = cleaningService;
         this.cleanedPriceRepository = cleanedPriceRepository;
         this.conflictRepository = conflictRepository;
+        this.sftpConnectorService = sftpConnectorService;
+    }
+
+    @PostMapping("/ingest-sftp")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
+    public DataCleaningService.IngestResult ingestFromSftp(
+            @Valid @RequestBody SftpIngestRequest request, Principal principal) {
+        byte[] raw = sftpConnectorService.downloadFile(request.remotePath());
+        return cleaningService.ingestPriceFile(
+                request.sourceName(), request.format(), request.remotePath(), raw, null, principal.getName());
     }
 
     @PostMapping("/ingest")
@@ -106,5 +119,11 @@ public class DataQualityController {
             @NotBlank String oldValue,
             @NotBlank String newValue,
             @NotNull java.time.LocalDate effectiveDate) {
+    }
+
+    public record SftpIngestRequest(
+            @NotBlank String sourceName,
+            @NotNull FileFormat format,
+            @NotBlank String remotePath) {
     }
 }

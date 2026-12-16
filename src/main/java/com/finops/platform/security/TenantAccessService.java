@@ -16,6 +16,9 @@ public class TenantAccessService {
     }
 
     public void assertCanAccessTenant(String username, String accountTenantId) {
+        if (username == null || username.isBlank()) {
+            throw new AccessDeniedException("Missing authenticated user");
+        }
         PlatformUser user = userRepository.findById(username)
                 .orElseThrow(() -> new AccessDeniedException("Unknown user: " + username));
         if ("ALL".equalsIgnoreCase(user.getTenantId())) {
@@ -24,5 +27,16 @@ public class TenantAccessService {
         if (!user.getTenantId().equals(accountTenantId)) {
             throw new AccessDeniedException("Cross-tenant access denied for user " + username);
         }
+    }
+
+    public void assertCanAccessTenantIfUserExists(String username, String accountTenantId) {
+        if (username == null) {
+            return;
+        }
+        userRepository.findById(username).ifPresent(user -> {
+            if (!"ALL".equalsIgnoreCase(user.getTenantId()) && !user.getTenantId().equals(accountTenantId)) {
+                throw new AccessDeniedException("Cross-tenant access denied for user " + username);
+            }
+        });
     }
 }

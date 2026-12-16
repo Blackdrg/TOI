@@ -17,9 +17,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class ApprovalController {
 
     private final MakerCheckerService makerCheckerService;
+    private final ApprovalRequestRepository approvalRequestRepository;
+    private final com.finops.platform.security.UserManagementService userManagementService;
 
-    public ApprovalController(MakerCheckerService makerCheckerService) {
+    public ApprovalController(
+            MakerCheckerService makerCheckerService,
+            ApprovalRequestRepository approvalRequestRepository,
+            com.finops.platform.security.UserManagementService userManagementService) {
         this.makerCheckerService = makerCheckerService;
+        this.approvalRequestRepository = approvalRequestRepository;
+        this.userManagementService = userManagementService;
+    }
+
+    @org.springframework.web.bind.annotation.GetMapping("/pending")
+    @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    public java.util.List<ApprovalRequest> listPending() {
+        return approvalRequestRepository.findByStatusOrderByTimestampRecordedTimeAsc(ApprovalStatus.PENDING);
     }
 
     @PostMapping
@@ -38,7 +51,9 @@ public class ApprovalController {
     public ApprovalRequest decide(
             @PathVariable String requestId,
             @Valid @RequestBody DecideApprovalRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
+        userManagementService.assertMfaVerifiedIfEnabled(principal.getName(), mfaCode);
         return makerCheckerService.decide(requestId, request.approve(), principal.getName(), request.reason());
     }
 

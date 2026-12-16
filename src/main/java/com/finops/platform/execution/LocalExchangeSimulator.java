@@ -24,29 +24,38 @@ import quickfix.fix44.ExecutionReport;
 public class LocalExchangeSimulator {
 
     private final OrderExecutionService executionService;
+    private final ExecutionOrderRepository orderRepository;
     private final AtomicInteger expectedInboundSeq = new AtomicInteger(1);
     private final Map<Integer, ExecutionReport> sentReportsBySeq = new ConcurrentHashMap<>();
     private final AtomicInteger outboundSeq = new AtomicInteger(1);
 
-    public LocalExchangeSimulator(OrderExecutionService executionService) {
+    public LocalExchangeSimulator(
+            OrderExecutionService executionService,
+            ExecutionOrderRepository orderRepository) {
         this.executionService = executionService;
+        this.orderRepository = orderRepository;
     }
 
     public ExecutionReport simulateFill(
             String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor) {
         ExecutionFill fill = executionService.recordFill(orderId, venue, fillQty, fillPrice, actor);
+        ExecutionOrder order = orderRepository.findById(orderId).orElseThrow();
         int seq = outboundSeq.getAndIncrement();
+
+        char fixSide = order.getSide() == Side.BUY ? quickfix.field.Side.BUY : quickfix.field.Side.SELL;
+        char ordStatus = order.getState() == OrderState.FILLED ? OrdStatus.FILLED : OrdStatus.PARTIALLY_FILLED;
+        double leaves = Math.max(0.0, order.getQuantity().subtract(order.getFilledQuantity()).doubleValue());
 
         ExecutionReport report = new ExecutionReport(
                 new OrderID(orderId),
                 new ExecID(fill.getFillId()),
                 new ExecType(ExecType.TRADE),
-                new OrdStatus(OrdStatus.PARTIALLY_FILLED),
-                new quickfix.field.Side(quickfix.field.Side.BUY),
-                new LeavesQty(0.0),
-                new CumQty(fillQty.doubleValue()),
-                new AvgPx(fillPrice.doubleValue()));
-        report.set(new ClOrdID(orderId));
+                new OrdStatus(ordStatus),
+                new quickfix.field.Side(fixSide),
+                new LeavesQty(leaves),
+                new CumQty(order.getFilledQuantity().doubleValue()),
+                new AvgPx(order.getAvgFillPrice().doubleValue()));
+        report.set(new ClOrdID(order.getClientOrderId()));
         sentReportsBySeq.put(seq, report);
         return report;
     }

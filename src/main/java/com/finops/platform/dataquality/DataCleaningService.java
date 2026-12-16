@@ -88,7 +88,7 @@ public class DataCleaningService {
         List<ParsedPriceRecord> parsed = parserRegistry.getParser(format).parse(rawBytes);
 
         String fileId = UUID.randomUUID().toString();
-        String sha256 = AuditLogService.sha256(new String(rawBytes, java.nio.charset.StandardCharsets.UTF_8));
+        String sha256 = sha256Bytes(rawBytes);
         rawFileRepository.save(new RawIngestFile(
                 fileId, sourceName, format, fileName, sha256, rawBytes, parsed.size(),
                 new BitemporalTimestamp(now, Instant.now())));
@@ -275,6 +275,15 @@ public class DataCleaningService {
                 chosenSource,
                 chosenValue,
                 new BitemporalTimestamp(eventTime, Instant.now())));
+    }
+
+    private static String sha256Bytes(byte[] bytes) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     private static boolean isIncomplete(ParsedPriceRecord rec) {

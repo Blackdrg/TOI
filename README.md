@@ -1,51 +1,41 @@
 # Financial Operations Platform
 
-Private, self-hosted modular monolith built on **Java 25 (LTS)**, **Spring Boot 3.5.0**, **PostgreSQL / Flyway**, **LMAX Disruptor**, **TypeScript + React**, and **Python** model verification.
+Private, self-hosted modular monolith built on **Java 25 (LTS)**, **Spring Boot 4.1.3**, **PostgreSQL / Flyway (`V1`–`V11`)**, **LMAX Disruptor 4.0.0**, **TypeScript + React 19**, and **Python 3.11** independent model verification.
 
-## Implemented Phases & Modules
+## Prerequisites & Credentials
 
-Enforced at build/test time via `ModuleArchitectureTest` (ArchUnit):
+Copy `.env.example` to `.env` and set required values (especially `FINOPS_DB_PASSWORD` before running `docker compose up -d`). See `CREDENTIALS_REQUIRED.md` for all environment variables.
 
-- **Phase 1 — Foundation** (`common`, `referencedata`, `ledger`, `audit`, `workflow`, `security`):
-  - Explicit `BigDecimal` precision & `HALF_EVEN` rounding (`DecimalRules`), fail-fast on missing data (`MissingDataException`).
-  - Append-only ledger (`Trade`, `CashMovement`) with bitemporal `(eventTime, recordedTime)` replay (`LedgerReplayService`).
-  - Config-driven currencies, holiday calendars, time zones, and settlement cycles (`SettlementDateCalculator`).
-  - RBAC (`SecurityConfig`), four-eyes maker-checker (`MakerCheckerService`), and SHA-256 hash-chained tamper-evident audit log (`AuditLogService`).
-- **Phase 2 — Data Cleaning** (`dataquality`):
-  - Immutable raw file storage with SHA-256 hashing (`RawIngestFile`).
-  - Parsers for `CSV`, `FIXED_WIDTH`, `XML` (XXE-protected), `FIX`, and `SWIFT`.
-  - Effective-dated identifier mapping (`InstrumentIdentifier`), MAD outlier detection (`z = 0.6745 * (x - median) / MAD`), corporate-action-adjusted vs. unadjusted prices, and source-ranked conflict review queue (`DataConflict`).
-- **Phase 3 — Reconciliation & Failed Trades** (`reconciliation`):
-  - Layered matching (`EXACT` → `TOLERANCE` → `ONE_TO_MANY` → `SCORED`), break classification, trainable logistic regression fail-risk predictor (`FailRiskPredictor`), market-specific penalties (`FailPenaltyCalculator`), and human-approved exception queue.
-- **Phase 4 — Risk Management** (`risk`):
-  - Exposure, PnL, concentration & limit breaches (`ExposureService`), Black–Scholes & CRR binomial option pricing with Greeks (`OptionPricingModel`), EWMA volatility & shrinkage correlation, Historical/Parametric/seeded Monte Carlo VaR & Expected Shortfall (`VarEngine`), stress testing (`StressTestEngine`), and Kupiec/Christoffersen backtesting (`VarBacktester`).
-- **Phase 5 — Compliance & Surveillance** (`surveillance`):
-  - Versioned/approved rules, per-trader/account/security statistical baselines, 6 market abuse detectors (`WASH_TRADE`, `SPOOFING`, `LAYERING`, `FRONT_RUNNING`, `MARKING_THE_CLOSE`, `UNUSUAL_VOLUME`), case management with order-book replay, precision/recall metrics, and regulatory reporting.
-- **Phase 6 — Trade Execution & Low-Latency Path** (`execution`):
-  - Strict order state machine (`OrderState`), pre-trade controls (`PreTradeControlService`), global kill switch & safe mode (`KillSwitchService`), `TWAP`/`VWAP`/`POV`/`ALMGREN_CHRISS` scheduling, square-root market impact model (`MarketImpactModel`), smart order routing (`SmartOrderRouter`), implementation shortfall tracking, and LMAX Disruptor ring-buffer pipeline (`LowLatencyOrderPipeline`).
+## Implemented Modules
+
+Enforced at build/test time via `ModuleArchitectureTest` (7 ArchUnit rules):
+
+- **Foundation** (`common`, `referencedata`, `ledger`, `audit`, `workflow`, `security`): `BigDecimal` precision (`HALF_EVEN`), fail-fast `MissingDataException`, append-only bitemporal ledger with idempotency/cancel/amend, FIFO cost basis & P&L, FX conversion, dividend entitlements, `US`/`IN`/`UK`/`EU` calendars, DB-backed RBAC + TOTP MFA + AES-256-GCM encryption + tenant isolation, and `PESSIMISTIC_WRITE`-locked SHA-256 audit log.
+- **Data Cleaning** (`dataquality`): Immutable raw file SHA-256 storage, parsers (`CSV`, `FIXED_WIDTH`, `XML`, `FIX`, `SWIFT`, `ISO20022`), effective-dated identifiers & symbol changes, MAD outlier detection with finite zero-MAD fallback, corporate-action adjustments, and conflict review queue.
+- **Reconciliation** (`reconciliation`): `EXACT`, `TOLERANCE`, `ONE_TO_MANY`, `MANY_TO_ONE`, `SCORED` matching, cash & position statement reconciliation, persisted/versioned logistic regression fail-risk model, `@Scheduled` SLA escalation, and configurable market penalty rules.
+- **Risk** (`risk`): Exposure, PnL, concentration & `maxVar99` limits, Black–Scholes + Greeks + CRR binomial + implied volatility, EWMA, GARCH(1,1), Ledoit–Wolf shrinkage, Historical/Parametric/Cholesky Monte Carlo VaR & ES, Component & Liquidity-Adjusted VaR, stress testing, and Kupiec/Christoffersen backtesting.
+- **Surveillance** (`surveillance`): Persisted order lifecycle ingestion, `@Scheduled` scanning, 6 abuse detectors, versioned/approved rules, order-book replay, labelled benchmark precision/recall, and regulatory reports.
+- **Execution** (`execution`): Persisted kill switch & safe mode, pre-trade controls, fill-to-ledger posting, cancel/replace, `TWAP`/`VWAP`/`POV`/`ALMGREN_CHRISS`, square-root market impact, smart order routing, local exchange simulator, and pre-trade-checked LMAX Disruptor ring buffer.
+- **Connectors** (`connectors`): Apache MINA SSHD SFTP, transactional outbox with retries & `DEAD_LETTER`, Kafka producer/DLQ consumer, QuickFIX/J gateway, and ClickHouse tick store.
 
 ## Running & Verifying
 
-### Backend (Java 25 + Spring Boot)
+### Backend (Java 25 + Spring Boot 4.1.3)
 ```bash
-docker compose up -d
 gradle check --no-daemon
+# With Docker Desktop running for real PostgreSQL 17 Testcontainers:
+gradle postgresTest --no-daemon
 ```
 
-### Frontend (TypeScript + React)
+### Frontend (TypeScript + React + Vitest)
 ```bash
 cd frontend
 npm install
+npm test
 npm run build
-npm run dev
 ```
 
 ### Independent Python Model Recalculation
 ```bash
 python research/independent_recalculation.py
 ```
-
-### Container & Private Cloud Deployment
-- Docker: `Dockerfile`
-- Kubernetes: `deploy/k8s/deployment.yaml`
-- Terraform: `deploy/terraform/main.tf`

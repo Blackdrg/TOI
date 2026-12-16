@@ -26,23 +26,32 @@ public class RiskController {
     private final StressTestEngine stressTestEngine;
     private final OptionPricingModel optionPricingModel;
     private final VarBacktester varBacktester;
+    private final com.finops.platform.referencedata.AccountRepository accountRepository;
+    private final com.finops.platform.security.TenantAccessService tenantAccessService;
 
     public RiskController(
             ExposureService exposureService,
             RiskManagementService riskService,
             StressTestEngine stressTestEngine,
             OptionPricingModel optionPricingModel,
-            VarBacktester varBacktester) {
+            VarBacktester varBacktester,
+            com.finops.platform.referencedata.AccountRepository accountRepository,
+            com.finops.platform.security.TenantAccessService tenantAccessService) {
         this.exposureService = exposureService;
         this.riskService = riskService;
         this.stressTestEngine = stressTestEngine;
         this.optionPricingModel = optionPricingModel;
         this.varBacktester = varBacktester;
+        this.accountRepository = accountRepository;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @PostMapping("/exposure")
     @PreAuthorize("hasAnyRole('TRADER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public ExposureService.AccountRiskSnapshot evaluateExposure(@Valid @RequestBody ExposureRequest request) {
+    public ExposureService.AccountRiskSnapshot evaluateExposure(
+            @Valid @RequestBody ExposureRequest request, Principal principal) {
+        accountRepository.findById(request.accountId()).ifPresent(acc ->
+                tenantAccessService.assertCanAccessTenant(principal.getName(), acc.getTenantId()));
         return exposureService.evaluateAccount(request.accountId(), request.asOf(), request.markPricesByInstrument());
     }
 

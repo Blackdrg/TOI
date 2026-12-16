@@ -25,14 +25,17 @@ public class ExecutionController {
     private final OrderExecutionService executionService;
     private final KillSwitchService killSwitchService;
     private final ExecutionAlgorithmEngine algoEngine;
+    private final com.finops.platform.security.UserManagementService userManagementService;
 
     public ExecutionController(
             OrderExecutionService executionService,
             KillSwitchService killSwitchService,
-            ExecutionAlgorithmEngine algoEngine) {
+            ExecutionAlgorithmEngine algoEngine,
+            com.finops.platform.security.UserManagementService userManagementService) {
         this.executionService = executionService;
         this.killSwitchService = killSwitchService;
         this.algoEngine = algoEngine;
+        this.userManagementService = userManagementService;
     }
 
     @PostMapping("/orders")
@@ -87,7 +90,11 @@ public class ExecutionController {
 
     @PostMapping("/kill-switch/activate")
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public Map<String, Object> activateKillSwitch(@RequestBody Map<String, String> body, Principal principal) {
+    public Map<String, Object> activateKillSwitch(
+            @RequestBody Map<String, String> body,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        userManagementService.assertMfaVerifiedIfEnabled(principal.getName(), mfaCode);
         String reason = body.getOrDefault("reason", "Manual kill switch");
         int cancelled = executionService.activateKillSwitchAndCancelOpenOrders(principal.getName(), reason);
         return Map.of("killSwitchActive", true, "cancelledOrders", cancelled);

@@ -5,6 +5,7 @@ import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
 import java.time.Instant;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +17,15 @@ public class MakerCheckerService {
 
     private final ApprovalRequestRepository repository;
     private final AuditLogService auditLogService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public MakerCheckerService(ApprovalRequestRepository repository, AuditLogService auditLogService) {
+    public MakerCheckerService(
+            ApprovalRequestRepository repository,
+            AuditLogService auditLogService,
+            ApplicationEventPublisher eventPublisher) {
         this.repository = repository;
         this.auditLogService = auditLogService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -58,6 +64,9 @@ public class MakerCheckerService {
         if (approve) {
             request.approve(checker, reason, now);
             auditLogService.record(checker, "APPROVAL_APPROVED", "APPROVAL_REQUEST", requestId, reason, now);
+            eventPublisher.publishEvent(new ApprovalGrantedEvent(
+                    requestId, request.getRequestType(), request.getEntityId(),
+                    request.getPayload(), request.getMaker(), checker));
         } else {
             request.reject(checker, reason, now);
             auditLogService.record(checker, "APPROVAL_REJECTED", "APPROVAL_REQUEST", requestId, reason, now);
