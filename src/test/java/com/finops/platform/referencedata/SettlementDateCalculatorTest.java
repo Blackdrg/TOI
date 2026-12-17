@@ -64,6 +64,35 @@ class SettlementDateCalculatorTest {
     }
 
     @Test
+    void verifies2027SettlementDatesForUsUkAndEuAroundGoodFridayJuneteenthAndChristmas() {
+        // US (T+1): 25 Mar -> 29 Mar, 17 Jun -> 21 Jun, 23 Dec -> 27 Dec
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 3, 29));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 6, 21));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 12, 27));
+
+        // UK (T+2): 25 Mar -> 31 Mar (skips Good Friday + weekend + Easter Mon),
+        // 17 Jun -> 21 Jun (no UK Juneteenth), 23 Dec -> 29 Dec (24 Dec + skips weekend + 27/28 Dec)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 3, 31));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 6, 21));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 12, 29));
+
+        // EU (T+2): 25 Mar -> 31 Mar (skips Good Friday + weekend + Easter Mon),
+        // 17 Jun -> 21 Jun, 23 Dec -> 27 Dec (24 Dec + skips weekend + 27 Dec)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 3, 31));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 6, 21));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 12, 27));
+    }
+
+    @Test
     void refusesSettlementCalculationWhen2027ExchangeHolidaysAreUnpublished() {
         // NSE India 2027 holiday circular is unpublished -> must refuse 2027 settlement
         assertThatThrownBy(() -> calculator.calculateSettlementDate(LocalDate.of(2027, 1, 25), "IN_CASH_EQUITY"))

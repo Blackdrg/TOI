@@ -127,9 +127,21 @@ public class OrderExecutionService {
 
     @Transactional
     public ExecutionFill recordFill(String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor) {
+        return recordFill(orderId, venue, fillQty, fillPrice, actor, null);
+    }
+
+    @Transactional
+    public ExecutionFill recordFill(
+            String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor, String execId) {
         ExecutionOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order: " + orderId));
         tenantAccessService.assertCanAccessAccount(actor, order.getAccountId());
+        if (execId != null && !execId.isBlank()) {
+            var existing = fillRepository.findByExecId(execId);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(fillQty, "fillQty"), "fillQty");
         BigDecimal px = DecimalRules.scalePrice(DecimalRules.requirePositive(fillPrice, "fillPrice"), "fillPrice");
 
@@ -138,15 +150,22 @@ public class OrderExecutionService {
         orderRepository.save(order);
 
         Instant now = Instant.now();
-        ExecutionFill fill = fillRepository.save(new ExecutionFill(
+        ExecutionFill fillEntity = new ExecutionFill(
                 UUID.randomUUID().toString(),
                 orderId,
                 venue,
                 qty,
                 px,
                 shortfallBps,
-                new BitemporalTimestamp(now, now)));
+                new BitemporalTimestamp(now, now));
+        if (execId != null && !execId.isBlank()) {
+            fillEntity.setExecId(execId);
+        }
+        ExecutionFill fill = fillRepository.save(fillEntity);
 
+        String idempotencyKey = (execId != null && !execId.isBlank())
+                ? "FIX-EXEC-" + execId
+                : "FILL-" + fill.getFillId();
         tradeIngestionService.recordTrade(
                 new TradeIngestionService.RecordTradeCommand(
                         "TRD-" + fill.getFillId(),
@@ -159,7 +178,7 @@ public class OrderExecutionService {
                         now,
                         "EXECUTION_" + venue,
                         null),
-                "FILL-" + fill.getFillId(),
+                idempotencyKey,
                 null,
                 actor);
 
@@ -218,36 +237,39 @@ public class OrderExecutionService {
 
     private String evaluateVarBreachBlockReason(
             SubmitOrderCommand cmd, BigDecimal orderQty, BigDecimal limitPx, Instant now) {
-        Map<String, BigDecimal> qtyByInstrument = new HashMap<>();
+        Map<String, BigDecimal> ledgerQtyByInst = new HashMap<>();
         Map<String, BigDecimal> priceByInstrument = new HashMap<>();
 
         List<PositionView> positions = ledgerReplayService.replayAccountPositions(cmd.accountId(), now, now);
         for (PositionView pos : positions) {
-            qtyByInstrument.put(pos.instrumentId(), pos.netQuantity());
+            ledgerQtyByInst.put(pos.instrumentId(), pos.netQuantity());
         }
-        if (!qtyByInstrument.containsKey(cmd.instrumentId()) && cmd.currentPositionQty() != null) {
-            qtyByInstrument.put(cmd.instrumentId(), cmd.currentPositionQty());
+        if (!ledgerQtyByInst.containsKey(cmd.instrumentId()) && cmd.currentPositionQty() != null) {
+            ledgerQtyByInst.put(cmd.instrumentId(), cmd.currentPositionQty());
         }
-
         for (Trade t : tradeRepository.findForAccountBitemporalReplay(cmd.accountId(), now, now)) {
             priceByInstrument.put(t.getInstrumentId(), t.getPrice());
         }
 
         List<ExecutionOrder> openOrders = orderRepository.findByAccountIdAndStateIn(
                 cmd.accountId(), List.of(OrderState.PENDING_NEW, OrderState.OPEN, OrderState.PARTIALLY_FILLED));
+
+        BigDecimal orderPrice = cmd.referencePrice() != null ? cmd.referencePrice() : limitPx;
+        priceByInstrument.put(cmd.instrumentId(), orderPrice);
+        for (ExecutionOrder open : openOrders) {
+            priceByInstrument.putIfAbsent(open.getInstrumentId(), open.getLimitPrice());
+        }
+
+        // Check position flips & instrument-level reduction with all open orders included
+        Map<String, BigDecimal> fullOpenQtyByInst = new HashMap<>(ledgerQtyByInst);
         for (ExecutionOrder open : openOrders) {
             BigDecimal remaining = open.getQuantity().subtract(open.getFilledQuantity());
             if (remaining.signum() > 0) {
                 BigDecimal signed = open.getSide() == Side.BUY ? remaining : remaining.negate();
-                qtyByInstrument.merge(open.getInstrumentId(), signed, BigDecimal::add);
-                priceByInstrument.putIfAbsent(open.getInstrumentId(), open.getLimitPrice());
+                fullOpenQtyByInst.merge(open.getInstrumentId(), signed, BigDecimal::add);
             }
         }
-
-        BigDecimal orderPrice = cmd.referencePrice() != null ? cmd.referencePrice() : limitPx;
-        priceByInstrument.put(cmd.instrumentId(), orderPrice);
-
-        BigDecimal currentInstQty = qtyByInstrument.getOrDefault(cmd.instrumentId(), BigDecimal.ZERO);
+        BigDecimal currentInstQty = fullOpenQtyByInst.getOrDefault(cmd.instrumentId(), BigDecimal.ZERO);
         if (currentInstQty.signum() == 0) {
             return "VAR_BREACH_RISK_INCREASING_BLOCKED";
         }
@@ -260,29 +282,53 @@ public class OrderExecutionService {
             return "VAR_BREACH_RISK_INCREASING_BLOCKED";
         }
 
-        BigDecimal grossBefore = BigDecimal.ZERO;
-        BigDecimal netBefore = BigDecimal.ZERO;
-        for (var e : qtyByInstrument.entrySet()) {
-            BigDecimal px = priceByInstrument.getOrDefault(e.getKey(), BigDecimal.ONE);
-            BigDecimal mv = e.getValue().multiply(px);
-            grossBefore = grossBefore.add(mv.abs());
-            netBefore = netBefore.add(mv);
+        // Compute baseline VaR (ledger-only and with open orders) - fail closed if VaR cannot be calculated
+        BigDecimal ledgerNet = netMarketValue(ledgerQtyByInst, priceByInstrument);
+        BigDecimal fullOpenNet = netMarketValue(fullOpenQtyByInst, priceByInstrument);
+        var baselineLedgerOpt = riskManagementService.tryCalculateProjectedVar(cmd.accountId(), ledgerNet.abs());
+        var baselineFullOpenOpt = riskManagementService.tryCalculateProjectedVar(cmd.accountId(), fullOpenNet.abs());
+        if (baselineLedgerOpt.isEmpty() || baselineFullOpenOpt.isEmpty()) {
+            return "VAR_CALCULATION_UNAVAILABLE_BLOCKED";
         }
+        BigDecimal maxAllowedVar = baselineLedgerOpt.get().min(baselineFullOpenOpt.get());
 
-        qtyByInstrument.put(cmd.instrumentId(), newInstQty);
-        BigDecimal grossAfter = BigDecimal.ZERO;
-        BigDecimal netAfter = BigDecimal.ZERO;
-        for (var e : qtyByInstrument.entrySet()) {
-            BigDecimal px = priceByInstrument.getOrDefault(e.getKey(), BigDecimal.ONE);
-            BigDecimal mv = e.getValue().multiply(px);
-            grossAfter = grossAfter.add(mv.abs());
-            netAfter = netAfter.add(mv);
-        }
-
-        if (grossAfter.compareTo(grossBefore) >= 0 || netAfter.abs().compareTo(netBefore.abs()) > 0) {
-            return "VAR_BREACH_PORTFOLIO_RISK_INCREASED";
+        // Evaluate projected VaR across 0% (no open fills), 50% (partial fills), and 100% (full fills) of open orders
+        // combined with 50% (partial) and 100% (full) fill of the new order.
+        BigDecimal[] openFractions = {BigDecimal.ZERO, new BigDecimal("0.5"), BigDecimal.ONE};
+        BigDecimal[] newFractions = {new BigDecimal("0.5"), BigDecimal.ONE};
+        for (BigDecimal openFrac : openFractions) {
+            for (BigDecimal newFrac : newFractions) {
+                Map<String, BigDecimal> scenarioQty = new HashMap<>(ledgerQtyByInst);
+                for (ExecutionOrder open : openOrders) {
+                    BigDecimal rem = open.getQuantity().subtract(open.getFilledQuantity()).multiply(openFrac);
+                    if (rem.signum() > 0) {
+                        BigDecimal signed = open.getSide() == Side.BUY ? rem : rem.negate();
+                        scenarioQty.merge(open.getInstrumentId(), signed, BigDecimal::add);
+                    }
+                }
+                scenarioQty.merge(cmd.instrumentId(), signedOrder.multiply(newFrac), BigDecimal::add);
+                BigDecimal scenarioNet = netMarketValue(scenarioQty, priceByInstrument);
+                var projectedOpt = riskManagementService.tryCalculateProjectedVar(
+                        cmd.accountId(), scenarioNet.abs());
+                if (projectedOpt.isEmpty()) {
+                    return "VAR_CALCULATION_UNAVAILABLE_BLOCKED";
+                }
+                if (projectedOpt.get().compareTo(maxAllowedVar) > 0) {
+                    return "VAR_BREACH_PROJECTED_VAR_INCREASED";
+                }
+            }
         }
         return null;
+    }
+
+    private static BigDecimal netMarketValue(
+            Map<String, BigDecimal> qtyByInst, Map<String, BigDecimal> priceByInst) {
+        BigDecimal net = BigDecimal.ZERO;
+        for (var e : qtyByInst.entrySet()) {
+            BigDecimal px = priceByInst.getOrDefault(e.getKey(), BigDecimal.ONE);
+            net = net.add(e.getValue().multiply(px));
+        }
+        return net;
     }
 
     public static boolean isRiskReducing(Side side, BigDecimal orderQty, BigDecimal currentPositionQty) {

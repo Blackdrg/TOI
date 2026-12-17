@@ -81,7 +81,8 @@ public class FixExecutionBridgeService implements FixExecutionReportListener {
                     event.venue(),
                     event.lastQty(),
                     event.lastPx(),
-                    fixActor);
+                    fixActor,
+                    event.execId());
         }
     }
 

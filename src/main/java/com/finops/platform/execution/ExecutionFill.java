@@ -31,6 +31,9 @@ public class ExecutionFill {
     @Column(name = "implementation_shortfall_bps", nullable = false, updatable = false)
     private double implementationShortfallBps;
 
+    @Column(name = "exec_id", length = 128, updatable = false)
+    private String execId;
+
     @Embedded
     private BitemporalTimestamp timestamp;
 
@@ -76,6 +79,14 @@ public class ExecutionFill {
 
     public double getImplementationShortfallBps() {
         return implementationShortfallBps;
+    }
+
+    public String getExecId() {
+        return execId;
+    }
+
+    public void setExecId(String execId) {
+        this.execId = execId;
     }
 
     public BitemporalTimestamp getTimestamp() {

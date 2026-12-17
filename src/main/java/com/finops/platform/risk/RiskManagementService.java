@@ -3,11 +3,13 @@ package com.finops.platform.risk;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
+import com.finops.platform.common.MissingDataException;
 import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,6 +98,10 @@ public class RiskManagementService {
                 currency,
                 new BitemporalTimestamp(now, now));
 
+        run.setModelInputs(dailyVol, Arrays.stream(historicalReturns)
+                .mapToObj(Double::toString)
+                .collect(Collectors.joining(",")));
+
         limitRepository.findTopByAccountIdOrderByTimestampRecordedTimeDesc(accountId).ifPresent(limit -> {
             if (run.getVarAmount().compareTo(limit.getMaxVar99()) > 0) {
                 String msg = "VAR_LIMIT_BREACHED: " + run.getVarAmount() + " > " + limit.getMaxVar99();
@@ -118,6 +124,59 @@ public class RiskManagementService {
         }
         return overrideRepository.findTopByAccountIdAndExpiresAtAfterOrderByTimestampRecordedTimeDesc(accountId, asOf)
                 .isEmpty();
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<BigDecimal> tryCalculateProjectedVar(String accountId, BigDecimal portfolioValue) {
+        var latestOpt = runRepository.findTopByAccountIdOrderByTimestampRecordedTimeDesc(accountId);
+        if (latestOpt.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        RiskSimulationRun latest = latestOpt.get();
+        if (latest.getReturnsCsv() == null || latest.getReturnsCsv().isBlank()
+                || latest.getDailyVolatility() == null
+                || !Double.isFinite(latest.getDailyVolatility())
+                || latest.getDailyVolatility() <= 0.0) {
+            return java.util.Optional.empty();
+        }
+        double[] returns;
+        try {
+            returns = Arrays.stream(latest.getReturnsCsv().split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .mapToDouble(Double::parseDouble)
+                    .toArray();
+        } catch (NumberFormatException ex) {
+            return java.util.Optional.empty();
+        }
+        if (returns.length < 2) {
+            return java.util.Optional.empty();
+        }
+        if (portfolioValue == null || portfolioValue.compareTo(BigDecimal.ZERO) <= 0) {
+            return java.util.Optional.of(
+                    BigDecimal.ZERO.setScale(DecimalRules.DEFAULT_MONEY_SCALE, DecimalRules.DEFAULT_ROUNDING));
+        }
+        double pv = portfolioValue.doubleValue();
+        VarEngine.VarResult res = switch (latest.getMethod()) {
+            case HISTORICAL -> varEngine.historical(pv, returns, latest.getConfidenceLevel(), latest.getHorizonDays());
+            case PARAMETRIC -> varEngine.parametric(
+                    pv, latest.getDailyVolatility(), latest.getConfidenceLevel(), latest.getHorizonDays());
+            case MONTE_CARLO -> varEngine.monteCarlo(
+                    pv, latest.getDailyVolatility(), latest.getConfidenceLevel(), latest.getHorizonDays(),
+                    latest.getRandomSeed() != null ? latest.getRandomSeed() : 42L,
+                    latest.getNumPaths() != null ? latest.getNumPaths() : 10_000);
+        };
+        if (!Double.isFinite(res.var())) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(DecimalRules.scaleMoney(
+                BigDecimal.valueOf(res.var()), DecimalRules.DEFAULT_MONEY_SCALE, DecimalRules.DEFAULT_ROUNDING, "projectedVar"));
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal calculateProjectedVar(String accountId, BigDecimal portfolioValue) {
+        return tryCalculateProjectedVar(accountId, portfolioValue)
+                .orElseThrow(() -> new MissingDataException("Cannot calculate projected VaR for account: " + accountId));
     }
 
     @Transactional

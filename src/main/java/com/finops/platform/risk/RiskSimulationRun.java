@@ -61,6 +61,12 @@ public class RiskSimulationRun {
     @Column(name = "breach_message", length = 500)
     private String breachMessage;
 
+    @Column(name = "daily_volatility")
+    private Double dailyVolatility;
+
+    @Column(name = "returns_csv", length = 4000)
+    private String returnsCsv;
+
     protected RiskSimulationRun() {
     }
 
@@ -156,5 +162,18 @@ public class RiskSimulationRun {
     public void markLimitBreached(String message) {
         this.limitBreached = true;
         this.breachMessage = message;
+    }
+
+    public Double getDailyVolatility() {
+        return dailyVolatility;
+    }
+
+    public String getReturnsCsv() {
+        return returnsCsv;
+    }
+
+    public void setModelInputs(double dailyVolatility, String returnsCsv) {
+        this.dailyVolatility = dailyVolatility;
+        this.returnsCsv = returnsCsv;
     }
 }

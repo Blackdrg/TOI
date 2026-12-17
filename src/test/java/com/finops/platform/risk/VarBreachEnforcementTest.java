@@ -160,7 +160,7 @@ class VarBreachEnforcementTest {
                 new BigDecimal("20"), new BigDecimal("100"), new BigDecimal("100"),
                 new BigDecimal("100"), null, ExecutionStrategy.DIRECT, "NASDAQ"), "trader1");
         assertThat(hedgeRemoval.getState()).isEqualTo(OrderState.REJECTED);
-        assertThat(hedgeRemoval.getRejectReason()).isEqualTo("VAR_BREACH_PORTFOLIO_RISK_INCREASED");
+        assertThat(hedgeRemoval.getRejectReason()).isEqualTo("VAR_BREACH_PROJECTED_VAR_INCREASED");
 
         // 6. Authenticated override workflow: requester=trader1, approver=compliance1 (with MFA)
         String reqResp = mockMvc.perform(post("/api/v1/risk/overrides/request")
@@ -227,5 +227,31 @@ class VarBreachEnforcementTest {
                 new BigDecimal("10"), new BigDecimal("100"), new BigDecimal("100"),
                 new BigDecimal("100"), null, ExecutionStrategy.DIRECT, "NASDAQ"), "trader1");
         assertThat(afterClear.getState()).isEqualTo(OrderState.OPEN);
+    }
+
+    @Test
+    void failsClosedWhenVarCannotBeCalculatedDuringBreach() {
+        String acctNoReturns = "ACC-NOVAR-" + UUID.randomUUID().toString().substring(0, 8);
+        Instant now = Instant.now();
+        BitemporalTimestamp bt = new BitemporalTimestamp(now, now);
+        accountRepository.save(new Account(acctNoReturns, "Missing Returns Book", "USD", "TENANT-1", bt));
+        tradeIngestionService.recordTrade(new TradeIngestionService.RecordTradeCommand(
+                "TRD-NOVAR-" + UUID.randomUUID(), acctNoReturns, "INST-VAR", "CP-VAR", Side.BUY,
+                new BigDecimal("100"), new BigDecimal("100.00"), now, "OMS", null), "trader1");
+
+        // Persist a breached run WITHOUT model inputs (simulating missing/corrupt VaR inputs)
+        RiskSimulationRun brokenRun = new RiskSimulationRun(
+                UUID.randomUUID().toString(), acctNoReturns, VarMethod.PARAMETRIC, 0.99, 1, null, null,
+                "hash", "RISK_VAR_V1", new BigDecimal("5000.0000"), new BigDecimal("6000.0000"), "USD", bt);
+        brokenRun.markLimitBreached("VAR_LIMIT_BREACHED: 5000 > 1000");
+        runRepository.save(brokenRun);
+
+        // Even a normally risk-reducing SELL fails closed when projected VaR cannot be calculated
+        var blocked = executionService.submitOrder(new OrderExecutionService.SubmitOrderCommand(
+                "VAR-FAILCLOSED-" + UUID.randomUUID(), acctNoReturns, "INST-VAR", Side.SELL,
+                new BigDecimal("20"), new BigDecimal("100"), new BigDecimal("100"),
+                new BigDecimal("100"), null, ExecutionStrategy.DIRECT, "NASDAQ"), "trader1");
+        assertThat(blocked.getState()).isEqualTo(OrderState.REJECTED);
+        assertThat(blocked.getRejectReason()).isEqualTo("VAR_CALCULATION_UNAVAILABLE_BLOCKED");
     }
 }
