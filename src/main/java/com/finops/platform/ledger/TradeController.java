@@ -79,8 +79,9 @@ public class TradeController {
             @PathVariable String tradeId,
             @RequestBody(required = false) Map<String, String> body,
             Principal principal) {
-        String reason = body != null ? body.getOrDefault("reason", "Manual cancel") : "Manual cancel";
-        return ingestionService.cancelTrade(tradeId, reason, principal.getName());
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
+        throw new org.springframework.security.access.AccessDeniedException(
+                "Direct trade cancel is blocked; submit a TRADE_CANCEL request via /api/v1/approvals");
     }
 
     @PostMapping("/trades/{tradeId}/amend")
@@ -89,27 +90,21 @@ public class TradeController {
             @PathVariable String tradeId,
             @Valid @RequestBody RecordTradeRequest request,
             Principal principal) {
-        return ingestionService.amendTrade(
-                tradeId,
-                new TradeIngestionService.RecordTradeCommand(
-                        request.tradeId(),
-                        request.accountId(),
-                        request.instrumentId(),
-                        request.counterpartyId(),
-                        request.side(),
-                        request.quantity(),
-                        request.price(),
-                        request.eventTime(),
-                        request.sourceSystem(),
-                        null),
-                "Amended via REST",
-                principal.getName());
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
+        throw new org.springframework.security.access.AccessDeniedException(
+                "Direct trade amend is blocked; submit a TRADE_AMEND request via /api/v1/approvals");
     }
 
     @GetMapping("/trades/{tradeId}")
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public List<Trade> getTradeHistory(@PathVariable String tradeId) {
-        return tradeRepository.findByTradeIdOrderByLedgerSeqAsc(tradeId);
+    public List<Trade> getTradeHistory(@PathVariable String tradeId, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        List<Trade> history = tradeRepository.findByTradeIdOrderByLedgerSeqAsc(tradeId);
+        if (!history.isEmpty()) {
+            tenantAccessService.assertCanAccessAccount(actor, history.getFirst().getAccountId());
+        }
+        return history;
     }
 
     @GetMapping("/trades/pnl")
@@ -119,8 +114,8 @@ public class TradeController {
             @RequestParam String instrumentId,
             @RequestParam BigDecimal markPrice,
             Principal principal) {
-        accountRepository.findById(accountId).ifPresent(acc ->
-                tenantAccessService.assertCanAccessTenant(principal.getName(), acc.getTenantId()));
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, accountId);
         List<Trade> trades = tradeRepository.findForAccountBitemporalReplay(accountId, Instant.now(), Instant.now())
                 .stream()
                 .filter(t -> t.getInstrumentId().equals(instrumentId))
@@ -134,7 +129,9 @@ public class TradeController {
             @RequestParam BigDecimal amount,
             @RequestParam String fromCurrency,
             @RequestParam String toCurrency,
-            @RequestParam LocalDate asOfDate) {
+            @RequestParam LocalDate asOfDate,
+            Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         BigDecimal converted = fxService.convert(amount, fromCurrency, toCurrency, asOfDate, 4);
         return Map.of("amount", amount, "from", fromCurrency, "to", toCurrency, "converted", converted);
     }
@@ -146,11 +143,12 @@ public class TradeController {
             @RequestParam Instant asOfRecordedTime,
             @RequestParam(required = false) String accountId,
             Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
         if (accountId != null && !accountId.isBlank()) {
-            accountRepository.findById(accountId).ifPresent(acc ->
-                    tenantAccessService.assertCanAccessTenant(principal.getName(), acc.getTenantId()));
+            tenantAccessService.assertCanAccessAccount(actor, accountId);
             return replayService.replayAccountPositions(accountId, asOfEventTime, asOfRecordedTime);
         }
+        tenantAccessService.assertCanAccessAllTenants(actor);
         return replayService.replayPositions(asOfEventTime, asOfRecordedTime);
     }
 

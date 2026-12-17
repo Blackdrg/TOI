@@ -1,5 +1,7 @@
 package com.finops.platform.surveillance;
 
+import com.finops.platform.security.TenantAccessService;
+import com.finops.platform.security.UserManagementService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -24,23 +26,38 @@ import org.springframework.web.bind.annotation.RestController;
 public class SurveillanceController {
 
     private final SurveillanceService surveillanceService;
+    private final TenantAccessService tenantAccessService;
+    private final UserManagementService userManagementService;
 
-    public SurveillanceController(SurveillanceService surveillanceService) {
+    public SurveillanceController(
+            SurveillanceService surveillanceService,
+            TenantAccessService tenantAccessService,
+            UserManagementService userManagementService) {
         this.surveillanceService = surveillanceService;
+        this.tenantAccessService = tenantAccessService;
+        this.userManagementService = userManagementService;
     }
 
     @PostMapping("/rules")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public SurveillanceRuleVersion createRule(@Valid @RequestBody CreateRuleRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         return surveillanceService.createRuleVersion(
-                request.ruleType(), request.versionNumber(), request.thresholdJson(), principal.getName());
+                request.ruleType(), request.versionNumber(), request.thresholdJson(), actor);
     }
 
     @PostMapping("/rules/{ruleVersionId}/approve")
     @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'ADMIN')")
-    public SurveillanceRuleVersion approveRule(@PathVariable String ruleVersionId, Principal principal) {
-        return surveillanceService.approveRuleVersion(ruleVersionId, principal.getName());
+    public SurveillanceRuleVersion approveRule(
+            @PathVariable String ruleVersionId,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
+        return surveillanceService.approveRuleVersion(ruleVersionId, actor);
     }
 
     @PostMapping("/events")
@@ -48,18 +65,24 @@ public class SurveillanceController {
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public SurveillanceOrderEvent ingestEvent(
             @Valid @RequestBody SurveillanceDetector.OrderEvent event, Principal principal) {
-        return surveillanceService.ingestOrderEvent(event, principal.getName());
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, event.accountId());
+        return surveillanceService.ingestOrderEvent(event, actor);
     }
 
     @PostMapping("/scan")
     @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'OPS_MAKER', 'ADMIN')")
     public List<SurveillanceCase> scan(@Valid @RequestBody ScanRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        for (var ev : request.events()) {
+            tenantAccessService.assertCanAccessAccount(actor, ev.accountId());
+        }
         return surveillanceService.runSurveillance(
                 request.events(),
                 request.historicalVolumes(),
                 request.marketCloseUtc(),
                 request.unusualVolumeZThreshold() != null ? request.unusualVolumeZThreshold() : 3.0,
-                principal.getName());
+                actor);
     }
 
     @PostMapping("/cases/{caseId}/decide")
@@ -67,14 +90,19 @@ public class SurveillanceController {
     public SurveillanceCase decideCase(
             @PathVariable String caseId,
             @Valid @RequestBody DecideCaseRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
         return surveillanceService.decideCase(
-                caseId, request.status(), request.truePositive(), request.notes(), principal.getName());
+                caseId, request.status(), request.truePositive(), request.notes(), actor);
     }
 
     @GetMapping("/metrics")
     @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'ADMIN')")
-    public SurveillanceService.SurveillanceMetrics metrics(@RequestParam int totalRealCases) {
+    public SurveillanceService.SurveillanceMetrics metrics(@RequestParam int totalRealCases, Principal principal) {
+        tenantAccessService.assertCanAccessAllTenants(principal != null ? principal.getName() : null);
         return surveillanceService.computeMetrics(totalRealCases);
     }
 
@@ -83,7 +111,9 @@ public class SurveillanceController {
     public SurveillanceService.RegulatoryReport report(
             @RequestParam String jurisdiction,
             @RequestParam Instant from,
-            @RequestParam Instant to) {
+            @RequestParam Instant to,
+            Principal principal) {
+        tenantAccessService.assertCanAccessAllTenants(principal != null ? principal.getName() : null);
         return surveillanceService.generateRegulatoryReport(jurisdiction, from, to);
     }
 

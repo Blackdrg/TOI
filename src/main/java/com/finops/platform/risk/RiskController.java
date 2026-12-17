@@ -28,6 +28,7 @@ public class RiskController {
     private final VarBacktester varBacktester;
     private final com.finops.platform.referencedata.AccountRepository accountRepository;
     private final com.finops.platform.security.TenantAccessService tenantAccessService;
+    private final com.finops.platform.security.UserManagementService userManagementService;
 
     public RiskController(
             ExposureService exposureService,
@@ -36,7 +37,8 @@ public class RiskController {
             OptionPricingModel optionPricingModel,
             VarBacktester varBacktester,
             com.finops.platform.referencedata.AccountRepository accountRepository,
-            com.finops.platform.security.TenantAccessService tenantAccessService) {
+            com.finops.platform.security.TenantAccessService tenantAccessService,
+            com.finops.platform.security.UserManagementService userManagementService) {
         this.exposureService = exposureService;
         this.riskService = riskService;
         this.stressTestEngine = stressTestEngine;
@@ -44,14 +46,15 @@ public class RiskController {
         this.varBacktester = varBacktester;
         this.accountRepository = accountRepository;
         this.tenantAccessService = tenantAccessService;
+        this.userManagementService = userManagementService;
     }
 
     @PostMapping("/exposure")
     @PreAuthorize("hasAnyRole('TRADER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public ExposureService.AccountRiskSnapshot evaluateExposure(
             @Valid @RequestBody ExposureRequest request, Principal principal) {
-        accountRepository.findById(request.accountId()).ifPresent(acc ->
-                tenantAccessService.assertCanAccessTenant(principal.getName(), acc.getTenantId()));
+        tenantAccessService.assertCanAccessAccount(
+                principal != null ? principal.getName() : null, request.accountId());
         return exposureService.evaluateAccount(request.accountId(), request.asOf(), request.markPricesByInstrument());
     }
 
@@ -74,13 +77,17 @@ public class RiskController {
 
     @PostMapping("/stress")
     @PreAuthorize("hasAnyRole('TRADER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public List<StressTestEngine.StressResult> runStandardStress(@Valid @RequestBody StressRequest request) {
+    public List<StressTestEngine.StressResult> runStandardStress(
+            @Valid @RequestBody StressRequest request, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return stressTestEngine.runStandardSuite(request.grossExposure(), request.netExposure());
     }
 
     @PostMapping("/options/price")
     @PreAuthorize("hasAnyRole('TRADER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public OptionPricingModel.OptionValuation priceOption(@Valid @RequestBody OptionPriceRequest request) {
+    public OptionPricingModel.OptionValuation priceOption(
+            @Valid @RequestBody OptionPriceRequest request, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return optionPricingModel.blackScholes(
                 request.optionType(),
                 request.spot(),
@@ -92,7 +99,9 @@ public class RiskController {
 
     @PostMapping("/options/implied-vol")
     @PreAuthorize("hasAnyRole('TRADER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public Map<String, Double> impliedVolatility(@Valid @RequestBody ImpliedVolRequest request) {
+    public Map<String, Double> impliedVolatility(
+            @Valid @RequestBody ImpliedVolRequest request, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         double iv = optionPricingModel.impliedVolatility(
                 request.optionType(),
                 request.marketPrice(),
@@ -105,8 +114,31 @@ public class RiskController {
 
     @PostMapping("/backtest")
     @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'ADMIN')")
-    public VarBacktester.BacktestResult backtest(@Valid @RequestBody BacktestRequest request) {
+    public VarBacktester.BacktestResult backtest(
+            @Valid @RequestBody BacktestRequest request, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return varBacktester.backtest(request.realizedLosses(), request.varForecast(), request.confidenceLevel());
+    }
+
+    @PostMapping("/overrides")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'OPS_CHECKER', 'ADMIN')")
+    public RiskVarOverride approveVarOverride(
+            @Valid @RequestBody VarOverrideRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, request.accountId());
+        userManagementService.assertMfaVerified(actor, mfaCode);
+        return riskService.grantVarOverride(
+                request.accountId(), request.requestedBy(), actor, request.reason(), request.durationMinutes());
+    }
+
+    public record VarOverrideRequest(
+            @NotBlank String accountId,
+            @NotBlank String requestedBy,
+            @NotBlank String reason,
+            int durationMinutes) {
     }
 
     public record ExposureRequest(

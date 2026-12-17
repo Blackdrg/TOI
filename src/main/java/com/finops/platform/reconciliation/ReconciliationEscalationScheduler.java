@@ -13,16 +13,19 @@ public class ReconciliationEscalationScheduler {
 
     private final ReconciliationEngineService engineService;
     private final String escalationOwner;
+    private final String schedulerActor;
 
     public ReconciliationEscalationScheduler(
             ReconciliationEngineService engineService,
-            @Value("${finops.reconciliation.escalation-owner:ops_checker}") String escalationOwner) {
+            @Value("${finops.reconciliation.escalation-owner:ops_checker}") String escalationOwner,
+            @Value("${finops.scheduler.actor:admin1}") String schedulerActor) {
         this.engineService = engineService;
         this.escalationOwner = escalationOwner;
+        this.schedulerActor = schedulerActor;
     }
 
     @Scheduled(fixedDelayString = "${finops.reconciliation.escalation-interval-ms:300000}")
     public int escalateOverdueExceptions() {
-        return engineService.escalateOverdue(Instant.now(), escalationOwner, "escalation_scheduler");
+        return engineService.escalateOverdue(Instant.now(), escalationOwner, schedulerActor);
     }
 }

@@ -1,5 +1,6 @@
 package com.finops.platform.connectors;
 
+import com.finops.platform.security.TenantAccessService;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -16,15 +17,21 @@ public class OutboxService {
 
     private final OutboxEventRepository repository;
     private final KafkaEventPublisher kafkaPublisher;
+    private final TenantAccessService tenantAccessService;
     private final int maxRetries;
+    private final String schedulerActor;
 
     public OutboxService(
             OutboxEventRepository repository,
             KafkaEventPublisher kafkaPublisher,
-            @Value("${finops.connectors.outbox.max-retries:3}") int maxRetries) {
+            TenantAccessService tenantAccessService,
+            @Value("${finops.connectors.outbox.max-retries:3}") int maxRetries,
+            @Value("${finops.scheduler.actor:admin1}") String schedulerActor) {
         this.repository = repository;
         this.kafkaPublisher = kafkaPublisher;
+        this.tenantAccessService = tenantAccessService;
         this.maxRetries = maxRetries;
+        this.schedulerActor = schedulerActor;
     }
 
     @Transactional
@@ -36,6 +43,12 @@ public class OutboxService {
     @Scheduled(fixedDelayString = "${finops.connectors.outbox.poll-ms:5000}")
     @Transactional
     public int dispatchPending() {
+        return dispatchPending(schedulerActor);
+    }
+
+    @Transactional
+    public int dispatchPending(String actor) {
+        tenantAccessService.assertCanAccessAllTenants(actor);
         Instant now = Instant.now();
         List<OutboxEvent> pending = repository
                 .findByStatusAndNextAttemptAtLessThanEqualOrderByCreatedAtAsc("PENDING", now);

@@ -43,6 +43,12 @@ class Phase2DataCleaningIntegrationTest {
     private CorporateActionRepository corporateActionRepository;
 
     @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
+    @Autowired
+    private com.finops.platform.security.TotpMfaService mfaService;
+
+    @Autowired
     private RawIngestFileRepository rawFileRepository;
 
     @BeforeEach
@@ -123,8 +129,11 @@ class Phase2DataCleaningIntegrationTest {
         assertThat(conflicts.size()).isGreaterThanOrEqualTo(2);
         String lastConflictId = conflicts.get(conflicts.size() - 1).get("conflictId").asText();
 
+        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
+        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
         mockMvc.perform(post("/api/v1/data-quality/conflicts/" + lastConflictId + "/resolve")
                         .with(httpBasic("ops_checker", "change-me-checker"))
+                        .header("X-MFA-Code", checkerCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chosenSource\":\"PRIMARY_EXCHANGE\",\"chosenValue\":\"200.00\",\"note\":\"Exchange official close\"}"))
                 .andExpect(status().isOk())

@@ -18,30 +18,50 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserManagementService userService;
+    private final TenantAccessService tenantAccessService;
 
-    public UserController(UserManagementService userService) {
+    public UserController(UserManagementService userService, TenantAccessService tenantAccessService) {
         this.userService = userService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    public Map<String, Object> createUser(@Valid @RequestBody CreateUserRequest req, Principal principal) {
+    public Map<String, Object> createUser(
+            @Valid @RequestBody CreateUserRequest req,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userService.assertMfaVerified(actor, mfaCode);
         PlatformUser created = userService.createUser(
-                req.username(), req.password(), req.roles(), req.tenantId(), principal.getName());
+                req.username(), req.password(), req.roles(), req.tenantId(), actor);
         return Map.of("username", created.getUsername(), "tenantId", created.getTenantId(), "roles", created.getRoles());
     }
 
     @PostMapping("/{username}/mfa/enroll")
     @PreAuthorize("hasRole('ADMIN') or #username == authentication.name")
-    public Map<String, Object> enrollMfa(@PathVariable String username, Principal principal) {
-        String secret = userService.enrollMfa(username, principal.getName());
+    public Map<String, Object> enrollMfa(
+            @PathVariable String username,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        if (!username.equals(actor)) {
+            userService.assertMfaVerified(actor, mfaCode);
+        }
+        String secret = userService.enrollMfa(username, actor);
         return Map.of("username", username, "mfaSecretBase32", secret);
     }
 
     @PostMapping("/{username}/mfa/verify")
     @PreAuthorize("hasRole('ADMIN') or #username == authentication.name")
-    public Map<String, Object> verifyMfa(@PathVariable String username, @RequestBody Map<String, Integer> body) {
+    public Map<String, Object> verifyMfa(
+            @PathVariable String username,
+            @RequestBody Map<String, Integer> body,
+            Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         int code = body.getOrDefault("code", -1);
         return Map.of("username", username, "verified", userService.verifyMfa(username, code));
     }

@@ -55,6 +55,12 @@ public class RiskSimulationRun {
     @Embedded
     private BitemporalTimestamp timestamp;
 
+    @Column(name = "limit_breached", nullable = false)
+    private boolean limitBreached;
+
+    @Column(name = "breach_message", length = 500)
+    private String breachMessage;
+
     protected RiskSimulationRun() {
     }
 
@@ -137,5 +143,18 @@ public class RiskSimulationRun {
 
     public BitemporalTimestamp getTimestamp() {
         return timestamp;
+    }
+
+    public boolean isLimitBreached() {
+        return limitBreached;
+    }
+
+    public String getBreachMessage() {
+        return breachMessage;
+    }
+
+    public void markLimitBreached(String message) {
+        this.limitBreached = true;
+        this.breachMessage = message;
     }
 }

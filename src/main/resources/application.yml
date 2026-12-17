@@ -51,10 +51,11 @@ finops:
         decimal-places: 2
         rounding-mode: HALF_EVEN
     calendars:
-      # Source: NYSE / SEC Rule 15c6-1 (T+1 effective 2024-05-28). 2027+ non-fixed holidays UNVERIFIED.
+      # Source: NYSE / ICE Official 2027 Holiday Schedule (nyse.com / theice.com) & SEC Rule 15c6-1 (T+1).
       US_EQUITY:
         time-zone: America/New_York
         weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
         holidays:
           - 2026-01-01
           - 2026-01-19
@@ -67,11 +68,20 @@ finops:
           - 2026-11-26
           - 2026-12-25
           - 2027-01-01
+          - 2027-01-18
+          - 2027-02-15
+          - 2027-03-26
+          - 2027-05-31
+          - 2027-06-18
+          - 2027-07-05
+          - 2027-09-06
+          - 2027-11-25
           - 2027-12-24
-      # Source: NSE / SEBI (T+1 effective 2023-01-27). Lunar/festival dates beyond 2026 UNVERIFIED.
+      # Source: NSE India (nseindia.com) / SEBI (T+1). 2027 official trading holiday circular UNPUBLISHED; 2027 settlement refused.
       IN_EQUITY:
         time-zone: Asia/Kolkata
         weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026]
         holidays:
           - 2026-01-26
           - 2026-03-03
@@ -81,13 +91,11 @@ finops:
           - 2026-08-15
           - 2026-10-02
           - 2026-12-25
-          - 2027-01-26
-          - 2027-08-15
-          - 2027-10-02
-      # Source: LSE / CREST (T+2). Bank holidays beyond 2026 UNVERIFIED.
+      # Source: LSE / ICE & UK Gov Bank Holidays 2027 (gov.uk / ice.com), T+2.
       UK_EQUITY:
         time-zone: Europe/London
         weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
         holidays:
           - 2026-01-01
           - 2026-04-03
@@ -98,11 +106,18 @@ finops:
           - 2026-12-25
           - 2026-12-28
           - 2027-01-01
+          - 2027-03-26
+          - 2027-03-29
+          - 2027-05-03
+          - 2027-05-31
+          - 2027-08-30
           - 2027-12-27
-      # Source: Euronext / EU CSDR (T+2).
+          - 2027-12-28
+      # Source: Euronext Official 2027 Cash & Derivatives Holiday Calendar (euronext.com) & EU CSDR (T+2).
       EU_EQUITY:
         time-zone: Europe/Paris
         weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
         holidays:
           - 2026-01-01
           - 2026-04-03
@@ -110,7 +125,8 @@ finops:
           - 2026-05-01
           - 2026-12-25
           - 2027-01-01
-          - 2027-12-25
+          - 2027-03-26
+          - 2027-03-29
     settlement-cycles:
       US_CASH_EQUITY:
         calendar-id: US_EQUITY

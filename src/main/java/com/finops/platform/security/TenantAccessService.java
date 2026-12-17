@@ -1,26 +1,38 @@
 package com.finops.platform.security;
 
+import com.finops.platform.referencedata.Account;
+import com.finops.platform.referencedata.AccountRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * Enforces firm/tenant isolation so users from one firm cannot access another firm's accounts.
+ * Enforces fail-closed firm/tenant isolation so unknown users or users from one firm
+ * cannot access another firm's accounts, exports, or background jobs.
  */
 @Service
 public class TenantAccessService {
 
     private final PlatformUserRepository userRepository;
+    private final AccountRepository accountRepository;
 
-    public TenantAccessService(PlatformUserRepository userRepository) {
+    public TenantAccessService(PlatformUserRepository userRepository, AccountRepository accountRepository) {
         this.userRepository = userRepository;
+        this.accountRepository = accountRepository;
     }
 
-    public void assertCanAccessTenant(String username, String accountTenantId) {
+    public PlatformUser requireUser(String username) {
         if (username == null || username.isBlank()) {
             throw new AccessDeniedException("Missing authenticated user");
         }
-        PlatformUser user = userRepository.findById(username)
+        return userRepository.findById(username)
                 .orElseThrow(() -> new AccessDeniedException("Unknown user: " + username));
+    }
+
+    public void assertCanAccessTenant(String username, String accountTenantId) {
+        PlatformUser user = requireUser(username);
+        if (accountTenantId == null || accountTenantId.isBlank()) {
+            throw new AccessDeniedException("Missing target tenantId");
+        }
         if ("ALL".equalsIgnoreCase(user.getTenantId())) {
             return;
         }
@@ -29,14 +41,26 @@ public class TenantAccessService {
         }
     }
 
-    public void assertCanAccessTenantIfUserExists(String username, String accountTenantId) {
-        if (username == null) {
-            return;
+    public void assertCanAccessAccount(String username, String accountId) {
+        PlatformUser user = requireUser(username);
+        if (accountId == null || accountId.isBlank()) {
+            throw new AccessDeniedException("Missing accountId for tenant check");
         }
-        userRepository.findById(username).ifPresent(user -> {
-            if (!"ALL".equalsIgnoreCase(user.getTenantId()) && !user.getTenantId().equals(accountTenantId)) {
-                throw new AccessDeniedException("Cross-tenant access denied for user " + username);
-            }
-        });
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new AccessDeniedException("Unknown account for tenant check: " + accountId));
+        if (!"ALL".equalsIgnoreCase(user.getTenantId()) && !user.getTenantId().equals(account.getTenantId())) {
+            throw new AccessDeniedException("Cross-tenant access denied for user " + username + " on account " + accountId);
+        }
+    }
+
+    public void assertCanAccessAllTenants(String username) {
+        PlatformUser user = requireUser(username);
+        if (!"ALL".equalsIgnoreCase(user.getTenantId())) {
+            throw new AccessDeniedException("Global/cross-tenant access denied for user " + username);
+        }
+    }
+
+    public void assertCanAccessTenantIfUserExists(String username, String accountTenantId) {
+        assertCanAccessTenant(username, accountTenantId);
     }
 }

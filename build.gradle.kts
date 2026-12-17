@@ -49,14 +49,28 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
     testImplementation("net.jqwik:jqwik:1.10.2")
-    testImplementation("org.testcontainers:junit-jupiter:1.20.4")
-    testImplementation("org.testcontainers:postgresql:1.20.4")
+    testImplementation("org.testcontainers:junit-jupiter:1.21.4")
+    testImplementation("org.testcontainers:postgresql:1.21.4")
+    testImplementation("org.testcontainers:kafka:1.21.4")
+    testImplementation("org.testcontainers:clickhouse:1.21.4")
     testRuntimeOnly("com.h2database:h2")
+
+    constraints {
+        implementation("at.yawk.lz4:lz4-java:1.11.4") {
+            because("Fix GHSA-343h-94h5-c4wr, GHSA-gm45-99xc-r7wv, GHSA-mcr4-qmvw-px4g")
+        }
+        implementation("org.apache.mina:mina-core:2.2.8") {
+            because("Fix GHSA-8297-v2rf-2p32, GHSA-995c-6rp3-4m4x, GHSA-f2wh-grmh-r6jm, GHSA-v3pr-hxpr-mfm8, GHSA-vf5j-865m-mq7c")
+        }
+        implementation("org.xerial.snappy:snappy-java:1.1.10.9") {
+            because("Fix GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6, GHSA-xqrx-qh46-34m7")
+        }
+    }
 }
 
 tasks.withType<Test> {
     useJUnitPlatform {
-        excludeTags("postgres")
+        excludeTags("postgres", "containers")
     }
     testLogging {
         events("passed", "skipped", "failed")
@@ -66,6 +80,15 @@ tasks.withType<Test> {
 tasks.register<Test>("postgresTest") {
     useJUnitPlatform {
         includeTags("postgres")
+    }
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}
+
+tasks.register<Test>("containerTest") {
+    useJUnitPlatform {
+        includeTags("postgres", "containers")
     }
     testLogging {
         events("passed", "skipped", "failed")

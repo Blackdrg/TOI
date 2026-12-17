@@ -30,6 +30,12 @@ class Phase5SurveillanceIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
+    @Autowired
+    private com.finops.platform.security.TotpMfaService mfaService;
+
     @Test
     void versionsRulesDetectsWashTradeManagesCaseAndProducesRegulatoryReport() throws Exception {
         // 1. Create and approve a versioned rule (maker != checker)
@@ -49,8 +55,12 @@ class Phase5SurveillanceIntegrationTest {
 
         String ruleVersionId = objectMapper.readTree(ruleResp).get("ruleVersionId").asText();
 
+        String complianceSecret = userManagementService.enrollMfa("compliance1", "admin1");
+        int complianceCode = mfaService.generateCodeForStep(complianceSecret, Instant.now().getEpochSecond() / 30);
+
         mockMvc.perform(post("/api/v1/surveillance/rules/" + ruleVersionId + "/approve")
-                        .with(httpBasic("compliance1", "change-me-compliance")))
+                        .with(httpBasic("compliance1", "change-me-compliance"))
+                        .header("X-MFA-Code", complianceCode))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
@@ -82,6 +92,7 @@ class Phase5SurveillanceIntegrationTest {
         // 3. Compliance officer decides case as CONFIRMED_ABUSE (truePositive=true)
         mockMvc.perform(post("/api/v1/surveillance/cases/" + caseId + "/decide")
                         .with(httpBasic("compliance1", "change-me-compliance"))
+                        .header("X-MFA-Code", complianceCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"CONFIRMED_ABUSE\",\"truePositive\":true,\"notes\":\"Confirmed self-cross\"}"))
                 .andExpect(status().isOk())

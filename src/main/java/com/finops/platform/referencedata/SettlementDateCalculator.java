@@ -1,6 +1,7 @@
 package com.finops.platform.referencedata;
 
 import com.finops.platform.common.DecimalRules;
+import com.finops.platform.common.MissingDataException;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
@@ -28,11 +29,21 @@ public class SettlementDateCalculator {
         DecimalRules.requirePresent(tradeDate, "tradeDate");
         var cycle = config.requireSettlementCycle(settlementCycleId);
         var calendar = config.requireCalendar(cycle.getCalendarId());
+        if (!calendar.isYearVerified(tradeDate.getYear())) {
+            throw new MissingDataException("Holiday calendar " + cycle.getCalendarId()
+                    + " has unpublished holidays for year " + tradeDate.getYear()
+                    + "; settlement calculation refused");
+        }
 
         LocalDate current = tradeDate;
         int remaining = cycle.getDays();
         while (remaining > 0) {
             current = current.plusDays(1);
+            if (!calendar.isYearVerified(current.getYear())) {
+                throw new MissingDataException("Holiday calendar " + cycle.getCalendarId()
+                        + " has unpublished holidays for year " + current.getYear()
+                        + "; settlement calculation refused");
+            }
             if (calendar.isBusinessDay(current)) {
                 remaining--;
             }

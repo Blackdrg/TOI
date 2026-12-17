@@ -56,6 +56,15 @@ class StageAFoundationHardeningTest {
     private CostBasisAndPnlService costBasisAndPnlService;
 
     @Autowired
+    private com.finops.platform.workflow.MakerCheckerService makerCheckerService;
+
+    @Autowired
+    private com.finops.platform.ledger.TradeRepository tradeRepository;
+
+    @Autowired
+    private tools.jackson.databind.ObjectMapper objectMapper;
+
+    @Autowired
     private FxRateRepository fxRateRepository;
 
     @Autowired
@@ -133,11 +142,14 @@ class StageAFoundationHardeningTest {
         LocalDate ukSettle = settlementDateCalculator.calculateSettlementDate(LocalDate.of(2026, 12, 24), "UK_CASH_EQUITY");
         assertThat(ukSettle).isEqualTo(LocalDate.of(2026, 12, 30));
 
-        // 3. Amend trade to qty 120 @ 5.10, then cancel an extra trade
+        // 3. Amend trade via maker-checker to qty 120 @ 5.10
         var amendCmd = new TradeIngestionService.RecordTradeCommand(
                 "TRD-UK-1-AMD", "ACC-UK-1", "INST-UK-BP", "CP-UK-1", Side.BUY,
                 new BigDecimal("120"), new BigDecimal("5.10"), t0.plusSeconds(60), "OMS", null);
-        Trade amended = tradeIngestionService.amendTrade("TRD-UK-1", amendCmd, "Size correction", "ops_maker");
+        var amendApproval = makerCheckerService.submit(
+                "TRADE_AMEND", "TRD-UK-1", objectMapper.writeValueAsString(amendCmd), "ops_maker");
+        makerCheckerService.decide(amendApproval.getRequestId(), true, "ops_checker", "Size correction");
+        Trade amended = tradeRepository.findByTradeIdOrderByLedgerSeqAsc("TRD-UK-1-AMD").getFirst();
         assertThat(amended.getAmendedFromTradeId()).isEqualTo("TRD-UK-1");
 
         // 4. FIFO P&L

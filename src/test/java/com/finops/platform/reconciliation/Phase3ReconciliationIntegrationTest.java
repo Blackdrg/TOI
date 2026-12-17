@@ -45,6 +45,12 @@ class Phase3ReconciliationIntegrationTest {
     private AccountRepository accountRepository;
 
     @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
+    @Autowired
+    private com.finops.platform.security.TotpMfaService mfaService;
+
+    @Autowired
     private CounterpartyRepository counterpartyRepository;
 
     @BeforeEach
@@ -133,8 +139,11 @@ class Phase3ReconciliationIntegrationTest {
         assertThat(exceptions).hasSize(1);
         String exceptionId = exceptions.get(0).get("exceptionId").asText();
 
+        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
+        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
         mockMvc.perform(post("/api/v1/reconciliation/exceptions/" + exceptionId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
+                        .header("X-MFA-Code", checkerCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"approve\":true,\"note\":\"Desk confirmed missing ticket booked\"}"))
                 .andExpect(status().isOk())

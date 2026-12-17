@@ -56,6 +56,17 @@ export interface StressResult {
   totalStressLoss: number;
 }
 
+export interface VarSimulationRun {
+  runId: string;
+  accountId: string;
+  method: string;
+  varAmount: number;
+  expectedShortfall: number;
+  currency: string;
+  limitBreached: boolean;
+  breachMessage: string | null;
+}
+
 export interface RegulatoryReport {
   reportId: string;
   jurisdiction: string;
@@ -166,6 +177,21 @@ export class FinOpsApiClient {
     return this.request('/api/v1/risk/stress', {
       method: 'POST',
       body: JSON.stringify({ grossExposure, netExposure })
+    });
+  }
+
+  runVar(payload: {
+    accountId: string;
+    method: 'HISTORICAL' | 'PARAMETRIC' | 'MONTE_CARLO';
+    portfolioValue: number;
+    historicalReturns: number[];
+    confidenceLevel: number;
+    horizonDays: number;
+    currency: string;
+  }): Promise<VarSimulationRun> {
+    return this.request('/api/v1/risk/var', {
+      method: 'POST',
+      body: JSON.stringify(payload)
     });
   }
 

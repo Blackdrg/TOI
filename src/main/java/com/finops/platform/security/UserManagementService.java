@@ -72,16 +72,36 @@ public class UserManagementService {
     }
 
     @Transactional(readOnly = true)
-    public void assertMfaVerifiedIfEnabled(String username, Integer totpCode) {
-        if (username == null) {
-            return;
+    public boolean isPrivilegedRole(PlatformUser user) {
+        if (user == null || user.getRoles() == null) {
+            return false;
         }
-        userRepository.findById(username).ifPresent(user -> {
-            if (user.isMfaEnabled()) {
-                if (totpCode == null || !verifyMfa(username, totpCode)) {
-                    throw new AccessDeniedException("Valid X-MFA-Code required for MFA-enabled user " + username);
-                }
+        for (String role : user.getRoles().split(",")) {
+            String r = role.trim().toUpperCase();
+            if ("ADMIN".equals(r) || "OPS_CHECKER".equals(r) || "COMPLIANCE_OFFICER".equals(r)) {
+                return true;
             }
-        });
+        }
+        return false;
+    }
+
+    @Transactional(readOnly = true)
+    public void assertMfaVerified(String username, Integer totpCode) {
+        if (username == null || username.isBlank()) {
+            throw new AccessDeniedException("Missing authenticated user for MFA check");
+        }
+        PlatformUser user = userRepository.findById(username)
+                .orElseThrow(() -> new AccessDeniedException("Unknown user for MFA check: " + username));
+        if (!user.isMfaEnabled() || user.getMfaSecretEncrypted() == null) {
+            throw new AccessDeniedException("MFA enrollment required for sensitive action for user " + username);
+        }
+        if (totpCode == null || !verifyMfa(username, totpCode)) {
+            throw new AccessDeniedException("Valid X-MFA-Code required for user " + username);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void assertMfaVerifiedIfEnabled(String username, Integer totpCode) {
+        assertMfaVerified(username, totpCode);
     }
 }

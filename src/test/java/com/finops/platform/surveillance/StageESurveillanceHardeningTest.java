@@ -28,9 +28,15 @@ class StageESurveillanceHardeningTest {
     @Autowired
     private OrderBookReplayBuilder bookReplayBuilder;
 
+    @Autowired
+    private com.finops.platform.referencedata.AccountRepository accountRepository;
+
     @Test
     void ingestsLifecycleEventsScansOnScheduleAndReplaysBookState() {
         Instant t0 = Instant.parse("2026-12-16T14:00:00Z");
+        accountRepository.save(new com.finops.platform.referencedata.Account(
+                "ACC-E1", "Surveillance E1", "USD", "TENANT-1",
+                new com.finops.platform.common.BitemporalTimestamp(t0, t0)));
 
         // Ingest NEW -> MODIFY -> CANCEL -> FILL (wash trade pair)
         surveillanceService.ingestOrderEvent(new SurveillanceDetector.OrderEvent(

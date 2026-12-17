@@ -43,6 +43,12 @@ class Phase6ExecutionIntegrationTest {
     private InstrumentRepository instrumentRepository;
 
     @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
+    @Autowired
+    private com.finops.platform.security.TotpMfaService mfaService;
+
+    @Autowired
     private AccountRepository accountRepository;
 
     @Autowired
@@ -126,9 +132,12 @@ class Phase6ExecutionIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.implementationShortfallBps").value(50.0));
 
-        // 3. Activate kill switch -> cancels open/partially-filled orders and blocks new orders
+        // 3. Activate kill switch -> cancels open/partially-filled orders and blocks new orders (with MFA)
+        String complianceSecret = userManagementService.enrollMfa("compliance1", "admin1");
+        int complianceCode = mfaService.generateCodeForStep(complianceSecret, Instant.now().getEpochSecond() / 30);
         mockMvc.perform(post("/api/v1/execution/kill-switch/activate")
                         .with(httpBasic("compliance1", "change-me-compliance"))
+                        .header("X-MFA-Code", complianceCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"Exit gate drill\"}"))
                 .andExpect(status().isOk())

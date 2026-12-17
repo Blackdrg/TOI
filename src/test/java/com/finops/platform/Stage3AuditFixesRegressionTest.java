@@ -104,6 +104,12 @@ class Stage3AuditFixesRegressionTest {
     @Autowired
     private KillSwitchService killSwitchService;
 
+    @Autowired
+    private com.finops.platform.workflow.MakerCheckerService makerCheckerService;
+
+    @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
     @AfterEach
     void cleanup() {
         killSwitchService.resetKillSwitch();
@@ -141,13 +147,15 @@ class Stage3AuditFixesRegressionTest {
                         .param("asOfRecordedTime", Instant.now().toString()))
                 .andExpect(status().isForbidden());
 
-        // AUD-02: Amend trade does NOT double-count in FIFO P&L
+        // AUD-02: Amend trade (via maker-checker) does NOT double-count in FIFO P&L
         tradeIngestionService.recordTrade(new TradeIngestionService.RecordTradeCommand(
                 "TRD-AUD-1", "ACC-T1-AUD", "INST-AUD", "CP-AUD", Side.BUY,
                 new BigDecimal("100"), new BigDecimal("50.00"), t0, "OMS", null), "trader1");
-        tradeIngestionService.amendTrade("TRD-AUD-1", new TradeIngestionService.RecordTradeCommand(
+        String amendPayload = objectMapper.writeValueAsString(new TradeIngestionService.RecordTradeCommand(
                 "TRD-AUD-1-AMD", "ACC-T1-AUD", "INST-AUD", "CP-AUD", Side.BUY,
-                new BigDecimal("150"), new BigDecimal("52.00"), t0.plusSeconds(10), "OMS", null), "Fix qty", "ops_maker");
+                new BigDecimal("150"), new BigDecimal("52.00"), t0.plusSeconds(10), "OMS", null));
+        var amendReq = makerCheckerService.submit("TRADE_AMEND", "TRD-AUD-1", amendPayload, "ops_maker");
+        makerCheckerService.decide(amendReq.getRequestId(), true, "ops_checker", "Fix qty");
 
         var trades = tradeRepository.findForAccountBitemporalReplay("ACC-T1-AUD", Instant.now(), Instant.now());
         var pnl = pnlService.calculateFifo(trades, new BigDecimal("54.00"));
@@ -163,8 +171,11 @@ class Stage3AuditFixesRegressionTest {
                 .andReturn().getResponse().getContentAsString();
         String reqId = objectMapper.readTree(appResp).get("requestId").asText();
 
+        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
+        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
         mockMvc.perform(post("/api/v1/approvals/" + reqId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
+                        .header("X-MFA-Code", checkerCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"approve\":true,\"reason\":\"Confirmed\"}"))
                 .andExpect(status().isOk())

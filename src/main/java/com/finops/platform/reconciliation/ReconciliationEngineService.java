@@ -6,6 +6,7 @@ import com.finops.platform.common.DecimalRules;
 import com.finops.platform.ledger.Trade;
 import com.finops.platform.ledger.TradeRepository;
 import com.finops.platform.referencedata.CorporateActionRepository;
+import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,6 +43,7 @@ public class ReconciliationEngineService {
     private final FailRiskPredictor failPredictor;
     private final FailPenaltyCalculator penaltyCalculator;
     private final AuditLogService auditLogService;
+    private final TenantAccessService tenantAccessService;
 
     public ReconciliationEngineService(
             ExternalConfirmationRepository confirmationRepository,
@@ -53,7 +55,8 @@ public class ReconciliationEngineService {
             BreakClassifier breakClassifier,
             FailRiskPredictor failPredictor,
             FailPenaltyCalculator penaltyCalculator,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TenantAccessService tenantAccessService) {
         this.confirmationRepository = confirmationRepository;
         this.matchRepository = matchRepository;
         this.exceptionRepository = exceptionRepository;
@@ -64,10 +67,12 @@ public class ReconciliationEngineService {
         this.failPredictor = failPredictor;
         this.penaltyCalculator = penaltyCalculator;
         this.auditLogService = auditLogService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @Transactional
     public ExternalConfirmation ingestConfirmation(ExternalConfirmation confirmation, String actor) {
+        tenantAccessService.assertCanAccessAccount(actor, confirmation.getAccountId());
         ExternalConfirmation saved = confirmationRepository.save(confirmation);
         auditLogService.record(actor, "CONFIRMATION_INGESTED", "EXTERNAL_CONFIRMATION",
                 saved.getConfirmationId(), saved.getExternalRef(), saved.getTimestamp().getEventTime());
@@ -240,6 +245,7 @@ public class ReconciliationEngineService {
 
     @Transactional
     public int escalateOverdue(Instant asOf, String escalatedOwner, String actor) {
+        tenantAccessService.assertCanAccessAllTenants(actor);
         List<ReconciliationException> overdue = exceptionRepository
                 .findByStatusAndSlaDeadlineBefore(ExceptionStatus.OPEN, asOf);
         for (ReconciliationException ex : overdue) {

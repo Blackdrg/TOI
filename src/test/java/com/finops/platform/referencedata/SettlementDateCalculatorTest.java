@@ -1,7 +1,9 @@
 package com.finops.platform.referencedata;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.finops.platform.common.MissingDataException;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -28,5 +30,34 @@ class SettlementDateCalculatorTest {
         // 2026-07-02T02:00:00Z is 2026-07-01T22:00 in America/New_York
         LocalDate tradeDate = calculator.tradeDateFor(Instant.parse("2026-07-02T02:00:00Z"), "US_CASH_EQUITY");
         assertThat(tradeDate).isEqualTo(LocalDate.of(2026, 7, 1));
+    }
+
+    @Test
+    void appliesOfficial2027HolidaysForUsUkAndEuEquities() {
+        // NYSE 2027: MLK Day 2027-01-18 (Mon) -> 2027-01-15 (Fri) T+1 settles 2027-01-19 (Tue)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 1, 15), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 1, 19));
+        // NYSE 2027: Juneteenth Observed 2027-06-18 (Fri) -> 2027-06-17 (Thu) T+1 settles 2027-06-21 (Mon)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 6, 21));
+        // LSE 2027: Good Friday 2027-03-26 & Easter Monday 2027-03-29 -> 2027-03-25 (Thu) T+2 settles 2027-03-31 (Wed)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 3, 31));
+        // Euronext 2027: Good Friday 2027-03-26 & Easter Monday 2027-03-29 -> 2027-03-25 (Thu) T+2 settles 2027-03-31 (Wed)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 3, 31));
+    }
+
+    @Test
+    void refusesSettlementCalculationWhen2027ExchangeHolidaysAreUnpublished() {
+        // NSE India 2027 holiday circular is unpublished -> must refuse 2027 settlement
+        assertThatThrownBy(() -> calculator.calculateSettlementDate(LocalDate.of(2027, 1, 25), "IN_CASH_EQUITY"))
+                .isInstanceOf(MissingDataException.class)
+                .hasMessageContaining("unpublished holidays for year 2027");
+
+        // Cross-year trade on 2026-12-31 settling in Jan 2027 -> must also refuse
+        assertThatThrownBy(() -> calculator.calculateSettlementDate(LocalDate.of(2026, 12, 31), "IN_CASH_EQUITY"))
+                .isInstanceOf(MissingDataException.class)
+                .hasMessageContaining("unpublished holidays for year 2027");
     }
 }

@@ -8,7 +8,8 @@ import {
   PositionView,
   ReconException,
   RegulatoryReport,
-  StressResult
+  StressResult,
+  VarSimulationRun
 } from './api/client';
 import { fdc3Bus, Fdc3ChannelId, Fdc3InstrumentContext } from './fdc3/contextBus';
 import { NotebookPane } from './components/NotebookPane';
@@ -69,6 +70,7 @@ export function App() {
   const [conflicts, setConflicts] = useState<DataConflict[]>([]);
   const [positions, setPositions] = useState<PositionView[]>([]);
   const [stressResults, setStressResults] = useState<StressResult[]>([]);
+  const [varResult, setVarResult] = useState<VarSimulationRun | null>(null);
   const [regReport, setRegReport] = useState<RegulatoryReport | null>(null);
 
   const [orderClientId, setOrderClientId] = useState('');
@@ -315,7 +317,7 @@ export function App() {
           <section>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <h2 style={{ margin: 0, fontSize: 12 }}>Data Quality Conflicts ({conflicts.length})</h2>
-              <button onClick={async () => setConflicts(await client().getOpenConflicts())}>Load Open Conflicts</button>
+              <button onClick={async () => { try { setConflicts(await client().getOpenConflicts()); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>Load Open Conflicts</button>
             </div>
             <table className="desk-table">
               <thead><tr><th>Entity</th><th>Field</th><th>Preferred</th><th>Value</th><th>Status</th></tr></thead>
@@ -338,7 +340,7 @@ export function App() {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <h2 style={{ margin: 0, fontSize: 12 }}>Reconciliation &amp; Exceptions ({exceptions.length})</h2>
               <div style={{ display: 'flex', gap: 4 }}>
-                <button className="btn-primary" onClick={async () => { await client().runReconciliation(); setExceptions(await client().getOpenExceptions()); }}>Run Recon</button>
+                <button className="btn-primary" onClick={async () => { try { await client().runReconciliation(); setExceptions(await client().getOpenExceptions()); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>Run Recon</button>
                 <button onClick={() => downloadCsv('exceptions.csv', buildCsv(
                   ['ExceptionId', 'BreakType', 'Owner', 'FailProb', 'SuggestedFix'],
                   exceptions.map((e) => [e.exceptionId, e.breakType, e.owner, e.failProbability, e.suggestedFix])
@@ -365,10 +367,27 @@ export function App() {
           <section>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <h2 style={{ margin: 0, fontSize: 12 }}>Risk Stress Suite</h2>
-              <button className="btn-primary" onClick={async () => setStressResults(await client().runStress(1_000_000, 500_000))}>
-                Run Standard Stress
-              </button>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button className="btn-primary" onClick={async () => { try { setStressResults(await client().runStress(1_000_000, 500_000)); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>
+                  Run Standard Stress
+                </button>
+                <button onClick={async () => { try { setVarResult(await client().runVar({ accountId: orderAccount, method: 'PARAMETRIC', portfolioValue: 1_000_000, historicalReturns: [0.02, -0.03, 0.015, -0.025, 0.01], confidenceLevel: 0.99, horizonDays: 1, currency: 'USD' })); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>
+                  Run VaR (99%)
+                </button>
+              </div>
             </div>
+            {varResult && (
+              <div
+                role={varResult.limitBreached ? 'alert' : undefined}
+                className={varResult.limitBreached ? 'sem-red' : 'sem-green'}
+                style={{ border: '1px solid var(--border)', padding: 6, marginBottom: 6 }}
+              >
+                VaR99: {varResult.varAmount} {varResult.currency} (ES: {varResult.expectedShortfall})
+                {varResult.limitBreached && (
+                  <strong> — VAR BREACH (RISK-INCREASING ORDERS BLOCKED): {varResult.breachMessage}</strong>
+                )}
+              </div>
+            )}
             <table className="desk-table">
               <thead><tr><th>Scenario</th><th className="num-right">Market</th><th className="num-right">Liquidity</th><th className="num-right">Counterparty</th><th className="num-right">Total Loss</th></tr></thead>
               <tbody>{stressResults.map((s) => (
@@ -389,7 +408,7 @@ export function App() {
           <section>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
               <h2 style={{ margin: 0, fontSize: 12 }}>Compliance &amp; Regulatory Reporting</h2>
-              <button className="btn-primary" onClick={async () => setRegReport(await client().getRegulatoryReport('SEC_FINRA', new Date(Date.now() - 86400000).toISOString(), new Date().toISOString()))}>
+              <button className="btn-primary" onClick={async () => { try { setRegReport(await client().getRegulatoryReport('SEC_FINRA', new Date(Date.now() - 86400000).toISOString(), new Date().toISOString())); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>
                 Generate SEC/FINRA Report
               </button>
             </div>
@@ -409,7 +428,7 @@ export function App() {
               <input aria-label="Price" style={{ width: 72 }} value={orderPrice} onChange={(e) => setOrderPrice(e.target.value)} placeholder="Price" />
               <button className="btn-primary" type="submit">Submit Order</button>
             </form>
-            <button className="btn-danger" onClick={async () => { await client().activateKillSwitch('UI emergency stop'); setKillSwitch(await client().getKillSwitchStatus()); }}>
+            <button className="btn-danger" onClick={async () => { try { await client().activateKillSwitch('UI emergency stop'); setKillSwitch(await client().getKillSwitchStatus()); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>
               Activate Kill Switch
             </button>
           </section>
@@ -419,7 +438,7 @@ export function App() {
         return (
           <section>
             <h2 style={{ margin: '0 0 6px', fontSize: 12 }}>Maker-Checker Approvals</h2>
-            <button className="btn-primary" onClick={async () => { await client().submitApproval('CONFIG_CHANGE', 'CAL-US', 'Update holiday'); setStatusMsg('Approval submitted'); }}>
+            <button className="btn-primary" onClick={async () => { try { await client().submitApproval('CONFIG_CHANGE', 'CAL-US', 'Update holiday'); setStatusMsg('Approval submitted'); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } }}>
               Submit Sample Approval
             </button>
           </section>

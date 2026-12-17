@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
+import com.finops.platform.security.TenantAccessService;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ public class SurveillanceService {
     private final OrderBookReplayBuilder bookReplayBuilder;
     private final AuditLogService auditLogService;
     private final ObjectMapper objectMapper;
+    private final TenantAccessService tenantAccessService;
 
     public SurveillanceService(
             SurveillanceRuleVersionRepository ruleRepository,
@@ -30,7 +32,8 @@ public class SurveillanceService {
             SurveillanceDetector detector,
             OrderBookReplayBuilder bookReplayBuilder,
             AuditLogService auditLogService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            TenantAccessService tenantAccessService) {
         this.ruleRepository = ruleRepository;
         this.caseRepository = caseRepository;
         this.orderEventRepository = orderEventRepository;
@@ -38,10 +41,12 @@ public class SurveillanceService {
         this.bookReplayBuilder = bookReplayBuilder;
         this.auditLogService = auditLogService;
         this.objectMapper = objectMapper;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @Transactional
     public SurveillanceOrderEvent ingestOrderEvent(SurveillanceDetector.OrderEvent event, String actor) {
+        tenantAccessService.assertCanAccessAccount(actor, event.accountId());
         SurveillanceOrderEvent entity = new SurveillanceOrderEvent(
                 event.orderId(),
                 event.accountId(),
@@ -65,6 +70,7 @@ public class SurveillanceService {
             LocalTime marketCloseUtc,
             double unusualVolumeZThreshold,
             String actor) {
+        tenantAccessService.assertCanAccessAllTenants(actor);
         List<SurveillanceOrderEvent> pending = orderEventRepository.findByProcessedFalseOrderByTimestampEventTimeAsc();
         if (pending.isEmpty()) {
             return List.of();
@@ -116,6 +122,9 @@ public class SurveillanceService {
             LocalTime marketCloseUtc,
             double unusualVolumeZThreshold,
             String actor) {
+        for (var ev : events) {
+            tenantAccessService.assertCanAccessAccount(actor, ev.accountId());
+        }
         Instant now = Instant.now();
         List<SurveillanceDetector.DetectedAlert> alerts = detector.evaluateOrderStream(
                 events, historicalVolumes, marketCloseUtc, unusualVolumeZThreshold);

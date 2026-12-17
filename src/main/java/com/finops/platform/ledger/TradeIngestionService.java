@@ -91,7 +91,7 @@ public class TradeIngestionService {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown instrument: " + command.instrumentId()));
         var account = accountRepository.findById(command.accountId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown account: " + command.accountId()));
-        tenantAccessService.assertCanAccessTenantIfUserExists(actor, account.getTenantId());
+        tenantAccessService.assertCanAccessTenant(actor, account.getTenantId());
         counterpartyRepository.findById(command.counterpartyId())
                 .orElseThrow(() -> new IllegalArgumentException("Unknown counterparty: " + command.counterpartyId()));
 
@@ -154,12 +154,13 @@ public class TradeIngestionService {
     }
 
     @Transactional
-    public Trade cancelTrade(String originalTradeId, String reason, String actor) {
+    Trade cancelTrade(String originalTradeId, String reason, String actor) {
         List<Trade> history = tradeRepository.findByTradeIdOrderByLedgerSeqAsc(originalTradeId);
         if (history.isEmpty()) {
             throw new IllegalArgumentException("Unknown tradeId: " + originalTradeId);
         }
         Trade original = history.getFirst();
+        tenantAccessService.assertCanAccessAccount(actor, original.getAccountId());
         if (!"ACTIVE".equals(original.getStatus())) {
             throw new IllegalStateException("Trade is not ACTIVE: " + original.getStatus());
         }
@@ -185,12 +186,13 @@ public class TradeIngestionService {
     }
 
     @Transactional
-    public Trade amendTrade(String originalTradeId, RecordTradeCommand amendedCommand, String reason, String actor) {
+    Trade amendTrade(String originalTradeId, RecordTradeCommand amendedCommand, String reason, String actor) {
         List<Trade> history = tradeRepository.findByTradeIdOrderByLedgerSeqAsc(originalTradeId);
         if (history.isEmpty()) {
             throw new IllegalArgumentException("Unknown tradeId: " + originalTradeId);
         }
         Trade original = history.getFirst();
+        tenantAccessService.assertCanAccessAccount(actor, original.getAccountId());
         if (!"ACTIVE".equals(original.getStatus())) {
             throw new IllegalStateException("Trade is not ACTIVE: " + original.getStatus());
         }

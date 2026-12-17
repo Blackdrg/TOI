@@ -1,5 +1,7 @@
 package com.finops.platform.dataquality;
 
+import com.finops.platform.security.TenantAccessService;
+import com.finops.platform.security.UserManagementService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,16 +26,22 @@ public class DataQualityController {
     private final CleanedPriceRepository cleanedPriceRepository;
     private final DataConflictRepository conflictRepository;
     private final com.finops.platform.connectors.SftpConnectorService sftpConnectorService;
+    private final TenantAccessService tenantAccessService;
+    private final UserManagementService userManagementService;
 
     public DataQualityController(
             DataCleaningService cleaningService,
             CleanedPriceRepository cleanedPriceRepository,
             DataConflictRepository conflictRepository,
-            com.finops.platform.connectors.SftpConnectorService sftpConnectorService) {
+            com.finops.platform.connectors.SftpConnectorService sftpConnectorService,
+            TenantAccessService tenantAccessService,
+            UserManagementService userManagementService) {
         this.cleaningService = cleaningService;
         this.cleanedPriceRepository = cleanedPriceRepository;
         this.conflictRepository = conflictRepository;
         this.sftpConnectorService = sftpConnectorService;
+        this.tenantAccessService = tenantAccessService;
+        this.userManagementService = userManagementService;
     }
 
     @PostMapping("/ingest-sftp")
@@ -41,33 +49,39 @@ public class DataQualityController {
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public DataCleaningService.IngestResult ingestFromSftp(
             @Valid @RequestBody SftpIngestRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         byte[] raw = sftpConnectorService.downloadFile(request.remotePath());
         return cleaningService.ingestPriceFile(
-                request.sourceName(), request.format(), request.remotePath(), raw, null, principal.getName());
+                request.sourceName(), request.format(), request.remotePath(), raw, null, actor);
     }
 
     @PostMapping("/ingest")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public DataCleaningService.IngestResult ingest(@Valid @RequestBody IngestFileRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         return cleaningService.ingestPriceFile(
                 request.sourceName(),
                 request.format(),
                 request.fileName(),
                 request.content().getBytes(StandardCharsets.UTF_8),
                 null,
-                principal.getName());
+                actor);
     }
 
     @GetMapping("/prices/{instrumentId}")
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public List<CleanedPrice> getCleanedPrices(@PathVariable String instrumentId) {
+    public List<CleanedPrice> getCleanedPrices(@PathVariable String instrumentId, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return cleanedPriceRepository.findByInstrumentIdOrderByTimestampEventTimeAsc(instrumentId);
     }
 
     @GetMapping("/conflicts/open")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public List<DataConflict> listOpenConflicts() {
+    public List<DataConflict> listOpenConflicts(Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return conflictRepository.findByStatusOrderByTimestampRecordedTimeAsc(ConflictStatus.OPEN);
     }
 
@@ -76,10 +90,14 @@ public class DataQualityController {
     public DataConflict resolveConflict(
             @PathVariable String conflictId,
             @Valid @RequestBody ResolveConflictRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
         return cleaningService.resolveConflict(
                 conflictId,
-                principal.getName(),
+                actor,
                 request.chosenSource(),
                 request.chosenValue(),
                 request.note());
@@ -91,13 +109,15 @@ public class DataQualityController {
     public InstrumentIdentifier symbolChange(
             @Valid @RequestBody SymbolChangeRequest request,
             Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         return cleaningService.applySymbolChange(
                 request.instrumentId(),
                 request.idType(),
                 request.oldValue(),
                 request.newValue(),
                 request.effectiveDate(),
-                principal.getName());
+                actor);
     }
 
     public record IngestFileRequest(

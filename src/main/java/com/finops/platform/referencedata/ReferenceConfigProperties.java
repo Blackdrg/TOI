@@ -102,6 +102,7 @@ public class ReferenceConfigProperties {
         private String timeZone = "UTC";
         private Set<DayOfWeek> weekendDays = new HashSet<>(Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY));
         private Set<LocalDate> holidays = new HashSet<>();
+        private Set<Integer> verifiedYears = new HashSet<>();
 
         public String getTimeZone() {
             return timeZone;
@@ -129,6 +130,18 @@ public class ReferenceConfigProperties {
 
         public void setHolidays(Set<LocalDate> holidays) {
             this.holidays = holidays;
+        }
+
+        public Set<Integer> getVerifiedYears() {
+            return verifiedYears;
+        }
+
+        public void setVerifiedYears(Set<Integer> verifiedYears) {
+            this.verifiedYears = verifiedYears;
+        }
+
+        public boolean isYearVerified(int year) {
+            return verifiedYears.contains(year);
         }
 
         public boolean isBusinessDay(LocalDate date) {

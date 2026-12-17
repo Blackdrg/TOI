@@ -47,6 +47,12 @@ class Phase1ExitGateIntegrationTest {
     @Autowired
     private CounterpartyRepository counterpartyRepository;
 
+    @Autowired
+    private com.finops.platform.security.UserManagementService userManagementService;
+
+    @Autowired
+    private com.finops.platform.security.TotpMfaService mfaService;
+
     @BeforeEach
     void seedReferenceData() {
         Instant seedTime = Instant.parse("2026-12-01T00:00:00Z");
@@ -158,9 +164,12 @@ class Phase1ExitGateIntegrationTest {
                         .content("{\"approve\":true,\"reason\":\"Self approve\"}"))
                 .andExpect(status().isForbidden());
 
-        // Different user with OPS_CHECKER role approves
+        // Different user with OPS_CHECKER role approves (with MFA)
+        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
+        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
         mockMvc.perform(post("/api/v1/approvals/" + requestId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
+                        .header("X-MFA-Code", checkerCode)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"approve\":true,\"reason\":\"Verified against broker confirm\"}"))
                 .andExpect(status().isOk())

@@ -5,6 +5,8 @@ import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
 import com.finops.platform.ledger.Side;
 import com.finops.platform.ledger.TradeIngestionService;
+import com.finops.platform.risk.RiskManagementService;
+import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +27,8 @@ public class OrderExecutionService {
     private final KillSwitchService killSwitchService;
     private final TradeIngestionService tradeIngestionService;
     private final AuditLogService auditLogService;
+    private final TenantAccessService tenantAccessService;
+    private final RiskManagementService riskManagementService;
 
     public OrderExecutionService(
             ExecutionOrderRepository orderRepository,
@@ -32,17 +36,22 @@ public class OrderExecutionService {
             PreTradeControlService preTradeControls,
             KillSwitchService killSwitchService,
             TradeIngestionService tradeIngestionService,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TenantAccessService tenantAccessService,
+            RiskManagementService riskManagementService) {
         this.orderRepository = orderRepository;
         this.fillRepository = fillRepository;
         this.preTradeControls = preTradeControls;
         this.killSwitchService = killSwitchService;
         this.tradeIngestionService = tradeIngestionService;
         this.auditLogService = auditLogService;
+        this.tenantAccessService = tenantAccessService;
+        this.riskManagementService = riskManagementService;
     }
 
     @Transactional
     public ExecutionOrder submitOrder(SubmitOrderCommand cmd, String actor) {
+        tenantAccessService.assertCanAccessAccount(actor, cmd.accountId());
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(cmd.quantity(), "quantity"), "quantity");
         BigDecimal limitPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.limitPrice(), "limitPrice"), "limitPrice");
         BigDecimal decisionPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.decisionPrice(), "decisionPrice"), "decisionPrice");
@@ -73,6 +82,14 @@ public class OrderExecutionService {
             return orderRepository.save(order);
         }
 
+        if (riskManagementService.isVarBreachBlocking(cmd.accountId(), now)
+                && !isRiskReducing(cmd.side(), qty, cmd.currentPositionQty())) {
+            String reason = "VAR_BREACH_RISK_INCREASING_BLOCKED";
+            order.reject(reason);
+            auditLogService.record(actor, "ORDER_REJECTED", "EXECUTION_ORDER", order.getOrderId(), reason, now);
+            return orderRepository.save(order);
+        }
+
         order.transitionTo(OrderState.PENDING_NEW);
         order.transitionTo(OrderState.OPEN);
         ExecutionOrder saved = orderRepository.save(order);
@@ -85,6 +102,7 @@ public class OrderExecutionService {
     public ExecutionFill recordFill(String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor) {
         ExecutionOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order: " + orderId));
+        tenantAccessService.assertCanAccessAccount(actor, order.getAccountId());
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(fillQty, "fillQty"), "fillQty");
         BigDecimal px = DecimalRules.scalePrice(DecimalRules.requirePositive(fillPrice, "fillPrice"), "fillPrice");
 
@@ -127,6 +145,7 @@ public class OrderExecutionService {
     public ExecutionOrder cancelOrder(String orderId, String reason, String actor) {
         ExecutionOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order: " + orderId));
+        tenantAccessService.assertCanAccessAccount(actor, order.getAccountId());
         order.transitionTo(OrderState.CANCELLED);
         ExecutionOrder saved = orderRepository.save(order);
         auditLogService.record(actor, "ORDER_CANCELLED", "EXECUTION_ORDER", orderId, reason, Instant.now());
@@ -138,6 +157,7 @@ public class OrderExecutionService {
             String orderId, BigDecimal newQuantity, BigDecimal newLimitPrice, BigDecimal referencePrice, String actor) {
         ExecutionOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order: " + orderId));
+        tenantAccessService.assertCanAccessAccount(actor, order.getAccountId());
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(newQuantity, "newQuantity"), "newQuantity");
         BigDecimal px = DecimalRules.scalePrice(DecimalRules.requirePositive(newLimitPrice, "newLimitPrice"), "newLimitPrice");
 
@@ -156,6 +176,7 @@ public class OrderExecutionService {
 
     @Transactional
     public int activateKillSwitchAndCancelOpenOrders(String actor, String reason) {
+        tenantAccessService.requireUser(actor);
         killSwitchService.activateKillSwitch();
         List<ExecutionOrder> openOrders = orderRepository.findByStateIn(
                 List.of(OrderState.PENDING_NEW, OrderState.OPEN, OrderState.PARTIALLY_FILLED));
@@ -166,6 +187,13 @@ public class OrderExecutionService {
         auditLogService.record(actor, "KILL_SWITCH_ACTIVATED", "EXECUTION", "GLOBAL",
                 reason + "|cancelled=" + openOrders.size(), Instant.now());
         return openOrders.size();
+    }
+
+    public static boolean isRiskReducing(Side side, BigDecimal orderQty, BigDecimal currentPositionQty) {
+        BigDecimal pos = currentPositionQty != null ? currentPositionQty : BigDecimal.ZERO;
+        BigDecimal signedOrder = side == Side.BUY ? orderQty : orderQty.negate();
+        BigDecimal newPos = pos.add(signedOrder);
+        return newPos.abs().compareTo(pos.abs()) < 0;
     }
 
     public static double computeImplementationShortfallBps(Side side, BigDecimal decisionPrice, BigDecimal fillPrice) {

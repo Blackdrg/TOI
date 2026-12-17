@@ -11,3 +11,5 @@ spring:
 finops:
   dataquality:
     max-staleness-hours: 720
+
+FINOPS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=

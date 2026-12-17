@@ -19,19 +19,23 @@ public class ApprovalController {
     private final MakerCheckerService makerCheckerService;
     private final ApprovalRequestRepository approvalRequestRepository;
     private final com.finops.platform.security.UserManagementService userManagementService;
+    private final com.finops.platform.security.TenantAccessService tenantAccessService;
 
     public ApprovalController(
             MakerCheckerService makerCheckerService,
             ApprovalRequestRepository approvalRequestRepository,
-            com.finops.platform.security.UserManagementService userManagementService) {
+            com.finops.platform.security.UserManagementService userManagementService,
+            com.finops.platform.security.TenantAccessService tenantAccessService) {
         this.makerCheckerService = makerCheckerService;
         this.approvalRequestRepository = approvalRequestRepository;
         this.userManagementService = userManagementService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/pending")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public java.util.List<ApprovalRequest> listPending() {
+    public java.util.List<ApprovalRequest> listPending(Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return approvalRequestRepository.findByStatusOrderByTimestampRecordedTimeAsc(ApprovalStatus.PENDING);
     }
 
@@ -39,11 +43,13 @@ public class ApprovalController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public ApprovalRequest submit(@Valid @RequestBody SubmitApprovalRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         return makerCheckerService.submit(
                 request.requestType(),
                 request.entityId(),
                 request.payload(),
-                principal.getName());
+                actor);
     }
 
     @PostMapping("/{requestId}/decide")
@@ -53,8 +59,10 @@ public class ApprovalController {
             @Valid @RequestBody DecideApprovalRequest request,
             @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
-        userManagementService.assertMfaVerifiedIfEnabled(principal.getName(), mfaCode);
-        return makerCheckerService.decide(requestId, request.approve(), principal.getName(), request.reason());
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
+        return makerCheckerService.decide(requestId, request.approve(), actor, request.reason());
     }
 
     public record SubmitApprovalRequest(

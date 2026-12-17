@@ -2,6 +2,8 @@ package com.finops.platform.reconciliation;
 
 import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.ledger.Side;
+import com.finops.platform.security.TenantAccessService;
+import com.finops.platform.security.UserManagementService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,16 +31,22 @@ public class ReconciliationController {
     private final ReconciliationExceptionRepository exceptionRepository;
     private final CashAndPositionReconciliationService statementReconService;
     private final FailRiskModelService failRiskModelService;
+    private final TenantAccessService tenantAccessService;
+    private final UserManagementService userManagementService;
 
     public ReconciliationController(
             ReconciliationEngineService engineService,
             ReconciliationExceptionRepository exceptionRepository,
             CashAndPositionReconciliationService statementReconService,
-            FailRiskModelService failRiskModelService) {
+            FailRiskModelService failRiskModelService,
+            TenantAccessService tenantAccessService,
+            UserManagementService userManagementService) {
         this.engineService = engineService;
         this.exceptionRepository = exceptionRepository;
         this.statementReconService = statementReconService;
         this.failRiskModelService = failRiskModelService;
+        this.tenantAccessService = tenantAccessService;
+        this.userManagementService = userManagementService;
     }
 
     @PostMapping("/confirmations")
@@ -46,6 +54,8 @@ public class ReconciliationController {
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public ExternalConfirmation ingestConfirmation(
             @Valid @RequestBody IngestConfirmationRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, request.accountId());
         Instant now = Instant.now();
         return engineService.ingestConfirmation(new ExternalConfirmation(
                 UUID.randomUUID().toString(),
@@ -68,12 +78,14 @@ public class ReconciliationController {
     @PostMapping("/run")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
     public ReconciliationEngineService.ReconciliationSummary run(Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return engineService.runReconciliation(principal.getName());
     }
 
     @GetMapping("/exceptions/open")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public List<ReconciliationException> openExceptions() {
+    public List<ReconciliationException> openExceptions(Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return exceptionRepository.findByStatusOrderBySlaDeadlineAsc(ExceptionStatus.OPEN);
     }
 
@@ -82,31 +94,41 @@ public class ReconciliationController {
     public ReconciliationException decideException(
             @PathVariable String exceptionId,
             @Valid @RequestBody DecideExceptionRequest request,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
-        return engineService.decideException(exceptionId, request.approve(), principal.getName(), request.note());
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
+        return engineService.decideException(exceptionId, request.approve(), actor, request.note());
     }
 
     @PostMapping("/positions/reconcile")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
     public CashAndPositionReconciliationService.StatementReconResult reconcilePositions(
             @RequestBody PositionReconRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, request.accountId());
         return statementReconService.reconcilePositions(
-                request.accountId(), request.asOf(), request.externalPositions(), principal.getName());
+                request.accountId(), request.asOf(), request.externalPositions(), actor);
     }
 
     @PostMapping("/cash/reconcile")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
     public CashAndPositionReconciliationService.StatementReconResult reconcileCash(
             @RequestBody CashReconRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.assertCanAccessAccount(actor, request.accountId());
         return statementReconService.reconcileCash(
-                request.accountId(), request.valueDate(), request.externalCash(), principal.getName());
+                request.accountId(), request.valueDate(), request.externalCash(), actor);
     }
 
     @PostMapping("/fail-model/train")
     @PreAuthorize("hasAnyRole('OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public FailRiskModelVersion trainFailModel(@RequestBody TrainFailModelRequest request, Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         return failRiskModelService.trainAndPersistFromCsv(
-                request.csvDataset(), request.learningRate(), request.epochs(), principal.getName());
+                request.csvDataset(), request.learningRate(), request.epochs(), actor);
     }
 
     public record IngestConfirmationRequest(

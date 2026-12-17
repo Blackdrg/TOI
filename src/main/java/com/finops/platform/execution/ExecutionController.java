@@ -26,16 +26,19 @@ public class ExecutionController {
     private final KillSwitchService killSwitchService;
     private final ExecutionAlgorithmEngine algoEngine;
     private final com.finops.platform.security.UserManagementService userManagementService;
+    private final com.finops.platform.security.TenantAccessService tenantAccessService;
 
     public ExecutionController(
             OrderExecutionService executionService,
             KillSwitchService killSwitchService,
             ExecutionAlgorithmEngine algoEngine,
-            com.finops.platform.security.UserManagementService userManagementService) {
+            com.finops.platform.security.UserManagementService userManagementService,
+            com.finops.platform.security.TenantAccessService tenantAccessService) {
         this.executionService = executionService;
         this.killSwitchService = killSwitchService;
         this.algoEngine = algoEngine;
         this.userManagementService = userManagementService;
+        this.tenantAccessService = tenantAccessService;
     }
 
     @PostMapping("/orders")
@@ -102,20 +105,27 @@ public class ExecutionController {
 
     @PostMapping("/kill-switch/reset")
     @PreAuthorize("hasAnyRole('OPS_CHECKER', 'ADMIN')")
-    public KillSwitchService.Status resetKillSwitch() {
+    public KillSwitchService.Status resetKillSwitch(
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userManagementService.assertMfaVerified(actor, mfaCode);
         killSwitchService.resetKillSwitch();
         return killSwitchService.status();
     }
 
     @GetMapping("/kill-switch/status")
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
-    public KillSwitchService.Status killSwitchStatus() {
+    public KillSwitchService.Status killSwitchStatus(Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return killSwitchService.status();
     }
 
     @PostMapping("/schedule/almgren-chriss")
     @PreAuthorize("hasAnyRole('TRADER', 'ADMIN')")
-    public List<Double> almgrenChriss(@RequestBody AlmgrenChrissRequest req) {
+    public List<Double> almgrenChriss(@RequestBody AlmgrenChrissRequest req, Principal principal) {
+        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
         return algoEngine.almgrenChrissSchedule(req.totalQty(), req.horizonT(), req.kappa(), req.numSlices());
     }
 
