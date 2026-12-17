@@ -31,6 +31,9 @@ public class ApprovalRequest {
     @Column(name = "maker", nullable = false, updatable = false, length = 128)
     private String maker;
 
+    @Column(name = "tenant_id", nullable = false, length = 64)
+    private String tenantId = "TENANT-1";
+
     @Column(name = "checker", length = 128)
     private String checker;
 
@@ -88,6 +91,14 @@ public class ApprovalRequest {
 
     public String getMaker() {
         return maker;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 
     public String getChecker() {

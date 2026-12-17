@@ -8,10 +8,15 @@ import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Orchestrates repeatable VaR/ES simulation runs, storing random seeds and input hashes for full auditability.
@@ -28,6 +33,7 @@ public class RiskManagementService {
     private final RiskVarOverrideRepository overrideRepository;
     private final AuditLogService auditLogService;
     private final TenantAccessService tenantAccessService;
+    private final ObjectMapper objectMapper;
 
     public RiskManagementService(
             VarEngine varEngine,
@@ -36,7 +42,8 @@ public class RiskManagementService {
             RiskLimitRepository limitRepository,
             RiskVarOverrideRepository overrideRepository,
             AuditLogService auditLogService,
-            TenantAccessService tenantAccessService) {
+            TenantAccessService tenantAccessService,
+            ObjectMapper objectMapper) {
         this.varEngine = varEngine;
         this.volModel = volModel;
         this.runRepository = runRepository;
@@ -44,6 +51,7 @@ public class RiskManagementService {
         this.overrideRepository = overrideRepository;
         this.auditLogService = auditLogService;
         this.tenantAccessService = tenantAccessService;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -52,6 +60,23 @@ public class RiskManagementService {
             VarMethod method,
             double portfolioValue,
             double[] historicalReturns,
+            double confidenceLevel,
+            int horizonDays,
+            Long randomSeed,
+            Integer numPaths,
+            String currency,
+            String actor) {
+        return runAndPersistVar(accountId, method, portfolioValue, historicalReturns,
+                null, confidenceLevel, horizonDays, randomSeed, numPaths, currency, actor);
+    }
+
+    @Transactional
+    public RiskSimulationRun runAndPersistVar(
+            String accountId,
+            VarMethod method,
+            double portfolioValue,
+            double[] historicalReturns,
+            Map<String, double[]> returnsByInstrument,
             double confidenceLevel,
             int horizonDays,
             Long randomSeed,
@@ -101,6 +126,9 @@ public class RiskManagementService {
         run.setModelInputs(dailyVol, Arrays.stream(historicalReturns)
                 .mapToObj(Double::toString)
                 .collect(Collectors.joining(",")));
+        if (returnsByInstrument != null && !returnsByInstrument.isEmpty()) {
+            run.setInstrumentReturnsJson(objectMapper.writeValueAsString(returnsByInstrument));
+        }
 
         limitRepository.findTopByAccountIdOrderByTimestampRecordedTimeDesc(accountId).ifPresent(limit -> {
             if (run.getVarAmount().compareTo(limit.getMaxVar99()) > 0) {
@@ -177,6 +205,64 @@ public class RiskManagementService {
     public BigDecimal calculateProjectedVar(String accountId, BigDecimal portfolioValue) {
         return tryCalculateProjectedVar(accountId, portfolioValue)
                 .orElseThrow(() -> new MissingDataException("Cannot calculate projected VaR for account: " + accountId));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> tryCalculateCorrelatedPortfolioVar(
+            String accountId, Map<String, BigDecimal> marketValuesByInstrument) {
+        List<Map.Entry<String, BigDecimal>> active = marketValuesByInstrument.entrySet().stream()
+                .filter(e -> e.getValue() != null && e.getValue().compareTo(BigDecimal.ZERO) != 0)
+                .toList();
+        if (active.isEmpty()) {
+            return Optional.of(BigDecimal.ZERO.setScale(DecimalRules.DEFAULT_MONEY_SCALE, DecimalRules.DEFAULT_ROUNDING));
+        }
+        var latestOpt = runRepository.findTopByAccountIdOrderByTimestampRecordedTimeDesc(accountId);
+        if (latestOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        RiskSimulationRun latest = latestOpt.get();
+        if (active.size() == 1) {
+            return tryCalculateProjectedVar(accountId, active.getFirst().getValue().abs());
+        }
+        if (latest.getInstrumentReturnsJson() == null || latest.getInstrumentReturnsJson().isBlank()) {
+            return Optional.empty();
+        }
+        Map<String, double[]> returnsMap;
+        try {
+            returnsMap = objectMapper.readValue(latest.getInstrumentReturnsJson(), new TypeReference<>() {});
+        } catch (Exception ex) {
+            return Optional.empty();
+        }
+        int m = active.size();
+        double[] positionValues = new double[m];
+        double[] dailyVols = new double[m];
+        double[][] assetReturns = new double[m][];
+        int minLen = Integer.MAX_VALUE;
+        for (int i = 0; i < m; i++) {
+            String instId = active.get(i).getKey();
+            double[] r = returnsMap.get(instId);
+            if (r == null || r.length < 3) {
+                return Optional.empty();
+            }
+            minLen = Math.min(minLen, r.length);
+            positionValues[i] = active.get(i).getValue().doubleValue();
+            dailyVols[i] = volModel.ewmaVolatility(r, VolatilityAndCorrelationModel.DEFAULT_EWMA_LAMBDA);
+            assetReturns[i] = r;
+        }
+        double[][] aligned = new double[m][minLen];
+        for (int i = 0; i < m; i++) {
+            System.arraycopy(assetReturns[i], assetReturns[i].length - minLen, aligned[i], 0, minLen);
+        }
+        double[][] corrMatrix = volModel.autoShrinkageCorrelation(aligned);
+        long seed = latest.getRandomSeed() != null ? latest.getRandomSeed() : 42L;
+        int paths = latest.getNumPaths() != null ? latest.getNumPaths() : 10_000;
+        VarEngine.VarResult res = varEngine.correlatedMonteCarlo(
+                positionValues, dailyVols, corrMatrix, latest.getConfidenceLevel(), latest.getHorizonDays(), seed, paths);
+        if (!Double.isFinite(res.var())) {
+            return Optional.empty();
+        }
+        return Optional.of(DecimalRules.scaleMoney(
+                BigDecimal.valueOf(res.var()), DecimalRules.DEFAULT_MONEY_SCALE, DecimalRules.DEFAULT_ROUNDING, "correlatedVar"));
     }
 
     @Transactional

@@ -4,8 +4,10 @@ import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -154,6 +156,7 @@ public class ReferenceConfigProperties {
         private String tradingCalendarId;
         private String settlementCalendarId;
         private int days;
+        private List<EffectiveDaysRule> transitions = new ArrayList<>();
 
         public String getCalendarId() {
             return calendarId;
@@ -185,6 +188,49 @@ public class ReferenceConfigProperties {
 
         public String effectiveSettlementCalendarId() {
             return settlementCalendarId != null && !settlementCalendarId.isBlank() ? settlementCalendarId : calendarId;
+        }
+
+        public int getDays() {
+            return days;
+        }
+
+        public void setDays(int days) {
+            this.days = days;
+        }
+
+        public List<EffectiveDaysRule> getTransitions() {
+            return transitions;
+        }
+
+        public void setTransitions(List<EffectiveDaysRule> transitions) {
+            this.transitions = transitions;
+        }
+
+        public int daysFor(LocalDate tradeDate) {
+            int effective = days;
+            LocalDate bestDate = null;
+            for (EffectiveDaysRule rule : transitions) {
+                if (rule.getEffectiveFrom() != null && !tradeDate.isBefore(rule.getEffectiveFrom())) {
+                    if (bestDate == null || rule.getEffectiveFrom().isAfter(bestDate)) {
+                        bestDate = rule.getEffectiveFrom();
+                        effective = rule.getDays();
+                    }
+                }
+            }
+            return effective;
+        }
+    }
+
+    public static class EffectiveDaysRule {
+        private LocalDate effectiveFrom;
+        private int days;
+
+        public LocalDate getEffectiveFrom() {
+            return effectiveFrom;
+        }
+
+        public void setEffectiveFrom(LocalDate effectiveFrom) {
+            this.effectiveFrom = effectiveFrom;
         }
 
         public int getDays() {

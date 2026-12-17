@@ -67,6 +67,9 @@ public class RiskSimulationRun {
     @Column(name = "returns_csv", length = 4000)
     private String returnsCsv;
 
+    @Column(name = "instrument_returns_json", length = 8000)
+    private String instrumentReturnsJson;
+
     protected RiskSimulationRun() {
     }
 
@@ -175,5 +178,13 @@ public class RiskSimulationRun {
     public void setModelInputs(double dailyVolatility, String returnsCsv) {
         this.dailyVolatility = dailyVolatility;
         this.returnsCsv = returnsCsv;
+    }
+
+    public String getInstrumentReturnsJson() {
+        return instrumentReturnsJson;
+    }
+
+    public void setInstrumentReturnsJson(String instrumentReturnsJson) {
+        this.instrumentReturnsJson = instrumentReturnsJson;
     }
 }

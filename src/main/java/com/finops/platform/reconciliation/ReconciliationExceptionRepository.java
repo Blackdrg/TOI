@@ -8,5 +8,7 @@ public interface ReconciliationExceptionRepository extends JpaRepository<Reconci
 
     List<ReconciliationException> findByStatusOrderBySlaDeadlineAsc(ExceptionStatus status);
 
+    List<ReconciliationException> findByTenantIdAndStatusOrderBySlaDeadlineAsc(String tenantId, ExceptionStatus status);
+
     List<ReconciliationException> findByStatusAndSlaDeadlineBefore(ExceptionStatus status, Instant cutoff);
 }

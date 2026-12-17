@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ master, main ]
   pull_request:
-    branches: [ main ]
+    branches: [ master, main ]
 
 jobs:
-  build-and-verify:
+  backend-and-containers:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,12 +16,52 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Build and test
+      - name: Build and test (H2 + unit/integration)
         run: gradle check --no-daemon
-      - name: Generate SBOM (dependency inventory)
-        run: gradle cyclonedxBom --no-daemon
+      - name: Run container tests (PostgreSQL, Kafka, ClickHouse, SFTP)
+        run: gradle containerTest --no-daemon
+      - name: Generate SBOM and scan with OSV.dev
+        run: |
+          gradle cyclonedxBom --no-daemon
+          python3 - <<'EOF'
+          import json, urllib.request, sys
+          bom = json.load(open('build/reports/bom.json'))
+          comps = [c for c in bom.get('components', []) if c.get('purl')]
+          queries = [{'package': {'purl': c['purl']}} for c in comps]
+          vulns = []
+          for i in range(0, len(queries), 100):
+              req = urllib.request.Request(
+                  'https://api.osv.dev/v1/querybatch',
+                  data=json.dumps({'queries': queries[i:i+100]}).encode(),
+                  headers={'Content-Type': 'application/json'})
+              res = json.loads(urllib.request.urlopen(req, timeout=30).read())
+              for c, r in zip(comps[i:i+100], res.get('results', [])):
+                  if r.get('vulns'):
+                      vulns.append((c['name'], c['version'], [v['id'] for v in r['vulns']]))
+          if vulns:
+              print('Vulnerabilities found:', vulns)
+              sys.exit(1)
+          print(f'OSV scan clean across {len(comps)} components')
+          EOF
+      - name: Independent Python formula recalculation
+        run: python3 research/independent_recalculation.py
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@v4
         with:
           name: sbom
           path: build/reports/bom.json
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high

@@ -35,8 +35,12 @@ public class ApprovalController {
     @org.springframework.web.bind.annotation.GetMapping("/pending")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public java.util.List<ApprovalRequest> listPending(Principal principal) {
-        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
-        return approvalRequestRepository.findByStatusOrderByTimestampRecordedTimeAsc(ApprovalStatus.PENDING);
+        var user = tenantAccessService.requireUser(principal != null ? principal.getName() : null);
+        if ("ALL".equalsIgnoreCase(user.getTenantId())) {
+            return approvalRequestRepository.findByStatusOrderByTimestampRecordedTimeAsc(ApprovalStatus.PENDING);
+        }
+        return approvalRequestRepository.findByTenantIdAndStatusOrderByTimestampRecordedTimeAsc(
+                user.getTenantId(), ApprovalStatus.PENDING);
     }
 
     @PostMapping

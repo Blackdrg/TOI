@@ -19,7 +19,7 @@ class ConnectorsTest {
         var tickStore = new ClickHouseTickStore(false, "http://localhost:8123");
         int count = tickStore.writeTicks(List.of(
                 new ClickHouseTickStore.TickRow("INST-AAPL", "PRIMARY_EXCHANGE", new BigDecimal("195.25"), Instant.now())));
-        assertThat(count).isEqualTo(1);
+        assertThat(count).isZero();
 
         var kafka = new KafkaEventPublisher(false, null);
         assertThat(kafka.isEnabled()).isFalse();

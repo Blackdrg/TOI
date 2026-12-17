@@ -132,13 +132,11 @@ class Phase6ExecutionIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.implementationShortfallBps").value(50.0));
 
-        // 3. Activate kill switch -> cancels open/partially-filled orders and blocks new orders (with MFA)
-        int complianceCode = testMfaHelper.ensureEnrolledAndGetCode("compliance1");
+        // 3. Activate global kill switch as platform ADMIN -> cancels open/partially-filled orders and blocks new orders
         mockMvc.perform(post("/api/v1/execution/kill-switch/activate")
-                        .with(httpBasic("compliance1", "change-me-compliance"))
-                        .header("X-MFA-Code", complianceCode)
+                        .with(httpBasic("admin1", "change-me-admin"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"Exit gate drill\"}"))
+                        .content("{\"reason\":\"Exit gate drill\",\"scope\":\"GLOBAL\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.killSwitchActive").value(true))
                 .andExpect(jsonPath("$.cancelledOrders").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));

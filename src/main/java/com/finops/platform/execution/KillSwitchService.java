@@ -2,6 +2,7 @@ package com.finops.platform.execution;
 
 import jakarta.annotation.PostConstruct;
 import java.time.Instant;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,15 +20,27 @@ public class KillSwitchService {
     private final AtomicBoolean marketDataHealthy = new AtomicBoolean(true);
     private final AtomicBoolean riskChecksHealthy = new AtomicBoolean(true);
     private final AtomicReference<String> activatedBy = new AtomicReference<>(null);
+    private final ConcurrentHashMap<String, Boolean> tenantKillSwitches = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> tenantActivatedBy = new ConcurrentHashMap<>();
     private final ExecutionSafetyStateRepository stateRepository;
+    private final TenantKillSwitchRepository tenantRepository;
 
     public KillSwitchService() {
         this.stateRepository = null;
+        this.tenantRepository = null;
+    }
+
+    public KillSwitchService(ExecutionSafetyStateRepository stateRepository) {
+        this.stateRepository = stateRepository;
+        this.tenantRepository = null;
     }
 
     @Autowired
-    public KillSwitchService(ExecutionSafetyStateRepository stateRepository) {
+    public KillSwitchService(
+            ExecutionSafetyStateRepository stateRepository,
+            TenantKillSwitchRepository tenantRepository) {
         this.stateRepository = stateRepository;
+        this.tenantRepository = tenantRepository;
     }
 
     @PostConstruct
@@ -39,6 +52,14 @@ public class KillSwitchService {
                 riskChecksHealthy.set(s.isRiskChecksHealthy());
                 if (s.isKillSwitchActive()) {
                     activatedBy.set(s.getUpdatedBy());
+                }
+            });
+        }
+        if (tenantRepository != null) {
+            tenantRepository.findAll().forEach(t -> {
+                tenantKillSwitches.put(t.getTenantId(), t.isKillSwitchActive());
+                if (t.isKillSwitchActive()) {
+                    tenantActivatedBy.put(t.getTenantId(), t.getUpdatedBy());
                 }
             });
         }
@@ -60,7 +81,51 @@ public class KillSwitchService {
     public void resetKillSwitch() {
         killSwitchActive.set(false);
         activatedBy.set(null);
+        tenantKillSwitches.clear();
+        tenantActivatedBy.clear();
+        if (tenantRepository != null) {
+            tenantRepository.findAll().forEach(t -> {
+                t.setKillSwitchActive(false, "system_reset");
+                tenantRepository.save(t);
+            });
+        }
         persist(s -> s.setKillSwitchActive(false, "system_reset"));
+    }
+
+    @Transactional
+    public void activateForTenant(String tenantId, String actor) {
+        tenantKillSwitches.put(tenantId, true);
+        tenantActivatedBy.put(tenantId, actor);
+        if (tenantRepository != null) {
+            TenantKillSwitch rec = tenantRepository.findById(tenantId)
+                    .orElseGet(() -> new TenantKillSwitch(tenantId, true, actor, Instant.now()));
+            rec.setKillSwitchActive(true, actor);
+            tenantRepository.save(rec);
+        }
+    }
+
+    @Transactional
+    public void resetForTenant(String tenantId, String actor) {
+        String prev = tenantActivatedBy.get(tenantId);
+        if (actor == null || actor.isBlank()) {
+            throw new AccessDeniedException("Authenticated approver required to reset kill switch");
+        }
+        if (prev != null && prev.equalsIgnoreCase(actor)) {
+            throw new AccessDeniedException("Kill switch reset requires a different approver than " + actor);
+        }
+        tenantKillSwitches.put(tenantId, false);
+        tenantActivatedBy.remove(tenantId);
+        if (tenantRepository != null) {
+            tenantRepository.findById(tenantId).ifPresent(rec -> {
+                rec.setKillSwitchActive(false, actor);
+                tenantRepository.save(rec);
+            });
+        }
+    }
+
+    public boolean isOrderSubmissionAllowedForTenant(String tenantId) {
+        boolean tenantHalted = tenantId != null && tenantKillSwitches.getOrDefault(tenantId, false);
+        return !killSwitchActive.get() && !tenantHalted && marketDataHealthy.get() && riskChecksHealthy.get();
     }
 
     @Transactional

@@ -212,4 +212,43 @@ describe('FinOps Institutional Terminal — FDC3, Notebook, Keyboard & Error Sta
       expect(screen.getByRole('alert')).toHaveTextContent('VAR BREACH (RISK-INCREASING ORDERS BLOCKED): VAR_LIMIT_BREACHED: 55000 > 1000')
     );
   });
+
+  it('supports keyboard shortcuts Ctrl+K, Alt+L, and Alt+1..9 across all screens', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ killSwitchActive: false, marketDataHealthy: true, riskChecksHealthy: true, ordersAllowed: true })
+    }) as unknown as typeof fetch;
+
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'admin1' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'change-me-admin' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    await waitFor(() => expect(screen.getByText(/Signed in as admin1/)).toBeInTheDocument());
+
+    // Ctrl+K focuses command bar
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    expect(document.activeElement).toBe(screen.getByLabelText('Command Bar'));
+
+    // Alt+L toggles 2x2 <-> 1x1 layout
+    expect(screen.getByRole('button', { name: 'LAYOUT: 2x2' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'l', altKey: true });
+    expect(screen.getByRole('button', { name: 'LAYOUT: 1x1' })).toBeInTheDocument();
+
+    // Alt+1..9 switches focused pane across all 9 modules
+    const expectedModules = [
+      'Audit Chain',
+      'Bitemporal Positions',
+      'Data Quality Conflicts',
+      'Reconciliation & Exceptions',
+      'Risk Stress Suite',
+      'Compliance & Regulatory Reporting',
+      'Order Entry & Kill Switch',
+      'Maker-Checker Approvals',
+      'NOTEBOOK // FDC3 CTX:'
+    ];
+    for (let i = 0; i < expectedModules.length; i++) {
+      fireEvent.keyDown(window, { key: String(i + 1), altKey: true });
+      expect(screen.getByText(new RegExp(expectedModules[i]))).toBeInTheDocument();
+    }
+  });
 });

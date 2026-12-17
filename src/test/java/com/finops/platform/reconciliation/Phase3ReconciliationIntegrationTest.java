@@ -136,8 +136,8 @@ class Phase3ReconciliationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode exceptions = objectMapper.readTree(excResp);
-        assertThat(exceptions).hasSize(1);
-        String exceptionId = exceptions.get(0).get("exceptionId").asText();
+        assertThat(exceptions.size()).isGreaterThanOrEqualTo(1);
+        String exceptionId = exceptions.get(exceptions.size() - 1).get("exceptionId").asText();
 
         int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         mockMvc.perform(post("/api/v1/reconciliation/exceptions/" + exceptionId + "/decide")

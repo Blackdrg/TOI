@@ -85,8 +85,12 @@ public class ReconciliationController {
     @GetMapping("/exceptions/open")
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public List<ReconciliationException> openExceptions(Principal principal) {
-        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
-        return exceptionRepository.findByStatusOrderBySlaDeadlineAsc(ExceptionStatus.OPEN);
+        var user = tenantAccessService.requireUser(principal != null ? principal.getName() : null);
+        if ("ALL".equalsIgnoreCase(user.getTenantId())) {
+            return exceptionRepository.findByStatusOrderBySlaDeadlineAsc(ExceptionStatus.OPEN);
+        }
+        return exceptionRepository.findByTenantIdAndStatusOrderBySlaDeadlineAsc(
+                user.getTenantId(), ExceptionStatus.OPEN);
     }
 
     @PostMapping("/exceptions/{exceptionId}/decide")

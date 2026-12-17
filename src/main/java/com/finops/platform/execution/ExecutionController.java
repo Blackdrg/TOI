@@ -97,21 +97,44 @@ public class ExecutionController {
             @RequestBody Map<String, String> body,
             Principal principal) {
         String actor = principal != null ? principal.getName() : null;
-        tenantAccessService.requireUser(actor);
-        String reason = body.getOrDefault("reason", "Manual kill switch");
-        int cancelled = executionService.activateKillSwitchAndCancelOpenOrders(actor, reason);
-        return Map.of("killSwitchActive", true, "cancelledOrders", cancelled);
+        var user = tenantAccessService.requireUser(actor);
+        String scope = body != null ? body.getOrDefault("scope", "AUTO") : "AUTO";
+        String reason = body != null ? body.getOrDefault("reason", "Manual kill switch") : "Manual kill switch";
+        boolean isGlobal = "GLOBAL".equalsIgnoreCase(scope)
+                || ("AUTO".equalsIgnoreCase(scope) && "ALL".equalsIgnoreCase(user.getTenantId()));
+        if (isGlobal) {
+            boolean isAdmin = user.getRoles() != null && user.getRoles().toUpperCase().contains("ADMIN")
+                    && "ALL".equalsIgnoreCase(user.getTenantId());
+            if (!isAdmin) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Global kill switch activation restricted to platform ADMIN");
+            }
+            int cancelled = executionService.activateKillSwitchForScope(actor, null, true, reason);
+            return Map.of("killSwitchActive", true, "scope", "GLOBAL", "cancelledOrders", cancelled);
+        }
+        int cancelled = executionService.activateKillSwitchForScope(actor, user.getTenantId(), false, reason);
+        return Map.of("killSwitchActive", true, "scope", user.getTenantId(), "cancelledOrders", cancelled);
     }
 
     @PostMapping("/kill-switch/reset")
     @PreAuthorize("hasAnyRole('OPS_CHECKER', 'ADMIN')")
     public KillSwitchService.Status resetKillSwitch(
             @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            @org.springframework.web.bind.annotation.RequestParam(value = "scope", defaultValue = "AUTO") String scope,
             Principal principal) {
         String actor = principal != null ? principal.getName() : null;
-        tenantAccessService.requireUser(actor);
+        var user = tenantAccessService.requireUser(actor);
         userManagementService.assertMfaVerified(actor, mfaCode);
-        killSwitchService.resetKillSwitch(actor);
+        boolean isGlobal = "GLOBAL".equalsIgnoreCase(scope)
+                || ("AUTO".equalsIgnoreCase(scope) && "ALL".equalsIgnoreCase(user.getTenantId()));
+        if (isGlobal) {
+            if (!"ALL".equalsIgnoreCase(user.getTenantId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Global reset requires ALL-tenant ADMIN");
+            }
+            killSwitchService.resetKillSwitch(actor);
+        } else {
+            killSwitchService.resetForTenant(user.getTenantId(), actor);
+        }
         return killSwitchService.status();
     }
 

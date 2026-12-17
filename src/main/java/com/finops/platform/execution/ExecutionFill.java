@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "execution_fills")
@@ -33,6 +34,12 @@ public class ExecutionFill {
 
     @Column(name = "exec_id", length = 128, updatable = false)
     private String execId;
+
+    @Column(name = "session_id", length = 128, updatable = false)
+    private String sessionId;
+
+    @Column(name = "trade_date", updatable = false)
+    private LocalDate tradeDate;
 
     @Embedded
     private BitemporalTimestamp timestamp;
@@ -87,6 +94,22 @@ public class ExecutionFill {
 
     public void setExecId(String execId) {
         this.execId = execId;
+    }
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public void setSessionId(String sessionId) {
+        this.sessionId = sessionId;
+    }
+
+    public LocalDate getTradeDate() {
+        return tradeDate;
+    }
+
+    public void setTradeDate(LocalDate tradeDate) {
+        this.tradeDate = tradeDate;
     }
 
     public BitemporalTimestamp getTimestamp() {

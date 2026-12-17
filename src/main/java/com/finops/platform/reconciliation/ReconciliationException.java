@@ -33,6 +33,9 @@ public class ReconciliationException {
     @Column(name = "owner", nullable = false, length = 128)
     private String owner;
 
+    @Column(name = "tenant_id", nullable = false, length = 64)
+    private String tenantId = "TENANT-1";
+
     @Column(name = "sla_deadline", nullable = false)
     private Instant slaDeadline;
 
@@ -192,5 +195,13 @@ public class ReconciliationException {
         this.approvedBy = approver;
         this.approvalNote = note;
         this.status = ExceptionStatus.REJECTED;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 }

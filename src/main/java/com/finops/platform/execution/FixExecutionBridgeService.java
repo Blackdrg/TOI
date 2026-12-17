@@ -5,6 +5,8 @@ import com.finops.platform.connectors.FixExecutionReportEvent;
 import com.finops.platform.connectors.FixExecutionReportListener;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -44,9 +46,11 @@ public class FixExecutionBridgeService implements FixExecutionReportListener {
     @Override
     @Transactional
     public void onExecutionReport(FixExecutionReportEvent event) {
-        if (event.execId() != null && !processedExecIds.add(event.execId())) {
+        LocalDate tradeDate = LocalDate.now(ZoneOffset.UTC);
+        String dedupKey = event.venue() + "|" + event.sessionId() + "|" + tradeDate + "|" + event.execId();
+        if (event.execId() != null && !processedExecIds.add(dedupKey)) {
             auditLogService.record(fixActor, "FIX_EXEC_DUPLICATE_IGNORED", "EXECUTION_ORDER",
-                    event.clientOrderId(), "execId=" + event.execId(), Instant.now());
+                    event.clientOrderId(), "key=" + dedupKey, Instant.now());
             return;
         }
         ExecutionOrder order = orderRepository.findByClientOrderId(event.clientOrderId())
@@ -82,7 +86,9 @@ public class FixExecutionBridgeService implements FixExecutionReportListener {
                     event.lastQty(),
                     event.lastPx(),
                     fixActor,
-                    event.execId());
+                    event.execId(),
+                    event.sessionId(),
+                    tradeDate);
         }
     }
 

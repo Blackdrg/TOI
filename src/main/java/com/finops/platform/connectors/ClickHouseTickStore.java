@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
@@ -22,7 +23,9 @@ public class ClickHouseTickStore {
 
     private final boolean enabled;
     private final String endpointUrl;
-    private final HttpClient httpClient = HttpClient.newHttpClient();
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
 
     public ClickHouseTickStore(
             @Value("${finops.connectors.timeseries.enabled:false}") boolean enabled,
@@ -35,20 +38,21 @@ public class ClickHouseTickStore {
         if (ticks == null || ticks.isEmpty()) {
             return 0;
         }
+        if (!enabled) {
+            log.debug("Time-series connector disabled; skipping write of {} ticks", ticks.size());
+            return 0;
+        }
         StringBuilder tsv = new StringBuilder();
         for (TickRow t : ticks) {
-            tsv.append(t.instrumentId()).append('\t')
-                    .append(t.source()).append('\t')
+            tsv.append(escapeTsv(t.instrumentId())).append('\t')
+                    .append(escapeTsv(t.source())).append('\t')
                     .append(t.price().toPlainString()).append('\t')
                     .append(t.eventTime().toString()).append('\n');
-        }
-        if (!enabled) {
-            log.debug("Time-series connector disabled; formatted {} ticks for ClickHouse", ticks.size());
-            return ticks.size();
         }
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(endpointUrl + "/?query=INSERT%20INTO%20market_ticks%20FORMAT%20TabSeparated"))
+                    .timeout(Duration.ofSeconds(5))
                     .POST(HttpRequest.BodyPublishers.ofString(tsv.toString()))
                     .build();
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
@@ -59,6 +63,17 @@ public class ClickHouseTickStore {
         } catch (Exception e) {
             throw new IllegalStateException("Failed writing ticks to ClickHouse: " + e.getMessage(), e);
         }
+    }
+
+    private static String escapeTsv(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("\\", "\\\\")
+                .replace("\t", "\\t")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r");
     }
 
     public record TickRow(String instrumentId, String source, BigDecimal price, Instant eventTime) {

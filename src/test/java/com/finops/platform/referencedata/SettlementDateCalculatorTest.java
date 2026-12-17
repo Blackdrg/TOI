@@ -73,23 +73,36 @@ class SettlementDateCalculatorTest {
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "US_CASH_EQUITY"))
                 .isEqualTo(LocalDate.of(2027, 12, 27));
 
-        // UK (T+2): 25 Mar -> 31 Mar (skips Good Friday + weekend + Easter Mon),
-        // 17 Jun -> 21 Jun (no UK Juneteenth), 23 Dec -> 29 Dec (24 Dec + skips weekend + 27/28 Dec)
+        // UK: 25 Mar -> 31 Mar (T+2 pre-Oct 11), 17 Jun -> 21 Jun (T+2), 23 Dec -> 24 Dec (T+1 post-Oct 11)
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "UK_CASH_EQUITY"))
                 .isEqualTo(LocalDate.of(2027, 3, 31));
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "UK_CASH_EQUITY"))
                 .isEqualTo(LocalDate.of(2027, 6, 21));
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "UK_CASH_EQUITY"))
-                .isEqualTo(LocalDate.of(2027, 12, 29));
+                .isEqualTo(LocalDate.of(2027, 12, 24));
 
-        // EU (T+2): 25 Mar -> 31 Mar (skips Good Friday + weekend + Easter Mon),
-        // 17 Jun -> 21 Jun, 23 Dec -> 27 Dec (24 Dec + skips weekend + 27 Dec)
+        // EU: 25 Mar -> 31 Mar (T+2 pre-Oct 11), 17 Jun -> 21 Jun (T+2), 23 Dec -> 24 Dec (T+1 post-Oct 11)
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 3, 25), "EU_CASH_EQUITY"))
                 .isEqualTo(LocalDate.of(2027, 3, 31));
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 6, 17), "EU_CASH_EQUITY"))
                 .isEqualTo(LocalDate.of(2027, 6, 21));
         assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 12, 23), "EU_CASH_EQUITY"))
-                .isEqualTo(LocalDate.of(2027, 12, 27));
+                .isEqualTo(LocalDate.of(2027, 12, 24));
+    }
+
+    @Test
+    void transitionsUkAndEuFromT2ToT1On20271011() {
+        // Pre-transition: 2027-10-08 (Fri) -> T+2 -> 2027-10-12 (Tue)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 10, 8), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 10, 12));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 10, 8), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 10, 12));
+
+        // On/after 2027-10-11 (Mon): T+1 -> 2027-10-12 (Tue)
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 10, 11), "UK_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 10, 12));
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 10, 11), "EU_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 10, 12));
     }
 
     @Test

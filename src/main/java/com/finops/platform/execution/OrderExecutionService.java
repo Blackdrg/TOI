@@ -14,6 +14,8 @@ import com.finops.platform.risk.RiskManagementService;
 import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +42,16 @@ public class OrderExecutionService {
     private final LedgerReplayService ledgerReplayService;
     private final TradeRepository tradeRepository;
     private final AccountRepository accountRepository;
-    private final ConcurrentHashMap<String, Object> accountLocks = new ConcurrentHashMap<>();
+    private static final int LOCK_STRIPES = 256;
+    private final Object[] lockStripes = createLockStripes();
+
+    private static Object[] createLockStripes() {
+        Object[] stripes = new Object[LOCK_STRIPES];
+        for (int i = 0; i < LOCK_STRIPES; i++) {
+            stripes[i] = new Object();
+        }
+        return stripes;
+    }
 
     public OrderExecutionService(
             ExecutionOrderRepository orderRepository,
@@ -70,14 +81,15 @@ public class OrderExecutionService {
     @Transactional
     public ExecutionOrder submitOrder(SubmitOrderCommand cmd, String actor) {
         tenantAccessService.assertCanAccessAccount(actor, cmd.accountId());
-        Object lock = accountLocks.computeIfAbsent(cmd.accountId(), k -> new Object());
+        Object lock = lockStripes[Math.floorMod(cmd.accountId().hashCode(), LOCK_STRIPES)];
         synchronized (lock) {
-            accountRepository.findByIdForUpdate(cmd.accountId());
-            return submitOrderLocked(cmd, actor);
+            var account = accountRepository.findByIdForUpdate(cmd.accountId())
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown account: " + cmd.accountId()));
+            return submitOrderLocked(cmd, account.getTenantId(), actor);
         }
     }
 
-    private ExecutionOrder submitOrderLocked(SubmitOrderCommand cmd, String actor) {
+    private ExecutionOrder submitOrderLocked(SubmitOrderCommand cmd, String tenantId, String actor) {
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(cmd.quantity(), "quantity"), "quantity");
         BigDecimal limitPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.limitPrice(), "limitPrice"), "limitPrice");
         BigDecimal decisionPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.decisionPrice(), "decisionPrice"), "decisionPrice");
@@ -97,7 +109,7 @@ public class OrderExecutionService {
                 new BitemporalTimestamp(now, now));
 
         var check = preTradeControls.validate(
-                cmd.clientOrderId(), qty, limitPx, cmd.referencePrice(), cmd.currentPositionQty());
+                cmd.clientOrderId(), tenantId, qty, limitPx, cmd.referencePrice(), cmd.currentPositionQty());
         if (!check.passed()) {
             order.reject(check.reason());
             auditLogService.record(actor, "ORDER_REJECTED", "EXECUTION_ORDER",
@@ -127,17 +139,21 @@ public class OrderExecutionService {
 
     @Transactional
     public ExecutionFill recordFill(String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor) {
-        return recordFill(orderId, venue, fillQty, fillPrice, actor, null);
+        return recordFill(orderId, venue, fillQty, fillPrice, actor, null, null, null);
     }
 
     @Transactional
     public ExecutionFill recordFill(
-            String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor, String execId) {
+            String orderId, String venue, BigDecimal fillQty, BigDecimal fillPrice, String actor,
+            String execId, String sessionId, LocalDate tradeDate) {
         ExecutionOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown order: " + orderId));
         tenantAccessService.assertCanAccessAccount(actor, order.getAccountId());
+        LocalDate effectiveDate = tradeDate != null ? tradeDate : LocalDate.now(ZoneOffset.UTC);
+        String effectiveSession = sessionId != null ? sessionId : "DIRECT";
         if (execId != null && !execId.isBlank()) {
-            var existing = fillRepository.findByExecId(execId);
+            var existing = fillRepository.findByVenueAndSessionIdAndTradeDateAndExecId(
+                    venue, effectiveSession, effectiveDate, execId);
             if (existing.isPresent()) {
                 return existing.get();
             }
@@ -160,11 +176,13 @@ public class OrderExecutionService {
                 new BitemporalTimestamp(now, now));
         if (execId != null && !execId.isBlank()) {
             fillEntity.setExecId(execId);
+            fillEntity.setSessionId(effectiveSession);
+            fillEntity.setTradeDate(effectiveDate);
         }
         ExecutionFill fill = fillRepository.save(fillEntity);
 
         String idempotencyKey = (execId != null && !execId.isBlank())
-                ? "FIX-EXEC-" + execId
+                ? "FIX-EXEC-" + venue + "-" + effectiveSession + "-" + effectiveDate + "-" + execId
                 : "FILL-" + fill.getFillId();
         tradeIngestionService.recordTrade(
                 new TradeIngestionService.RecordTradeCommand(
@@ -222,17 +240,34 @@ public class OrderExecutionService {
 
     @Transactional
     public int activateKillSwitchAndCancelOpenOrders(String actor, String reason) {
+        return activateKillSwitchForScope(actor, null, true, reason);
+    }
+
+    @Transactional
+    public int activateKillSwitchForScope(String actor, String tenantId, boolean global, String reason) {
         tenantAccessService.requireUser(actor);
-        killSwitchService.activateKillSwitch(actor);
+        if (global) {
+            killSwitchService.activateKillSwitch(actor);
+        } else {
+            killSwitchService.activateForTenant(tenantId, actor);
+        }
         List<ExecutionOrder> openOrders = orderRepository.findByStateIn(
                 List.of(OrderState.PENDING_NEW, OrderState.OPEN, OrderState.PARTIALLY_FILLED));
+        int cancelled = 0;
         for (ExecutionOrder order : openOrders) {
+            if (!global) {
+                var acct = accountRepository.findById(order.getAccountId()).orElse(null);
+                if (acct == null || !tenantId.equals(acct.getTenantId())) {
+                    continue;
+                }
+            }
             order.transitionTo(OrderState.CANCELLED);
             orderRepository.save(order);
+            cancelled++;
         }
-        auditLogService.record(actor, "KILL_SWITCH_ACTIVATED", "EXECUTION", "GLOBAL",
-                reason + "|cancelled=" + openOrders.size(), Instant.now());
-        return openOrders.size();
+        auditLogService.record(actor, "KILL_SWITCH_ACTIVATED", "EXECUTION",
+                global ? "GLOBAL" : tenantId, reason + "|cancelled=" + cancelled, Instant.now());
+        return cancelled;
     }
 
     private String evaluateVarBreachBlockReason(
@@ -282,24 +317,37 @@ public class OrderExecutionService {
             return "VAR_BREACH_RISK_INCREASING_BLOCKED";
         }
 
-        // Compute baseline VaR (ledger-only and with open orders) - fail closed if VaR cannot be calculated
-        BigDecimal ledgerNet = netMarketValue(ledgerQtyByInst, priceByInstrument);
-        BigDecimal fullOpenNet = netMarketValue(fullOpenQtyByInst, priceByInstrument);
-        var baselineLedgerOpt = riskManagementService.tryCalculateProjectedVar(cmd.accountId(), ledgerNet.abs());
-        var baselineFullOpenOpt = riskManagementService.tryCalculateProjectedVar(cmd.accountId(), fullOpenNet.abs());
+        // Bound check: independent 3^k combinations of {0%, 50%, 100%} across k open orders -> fail closed if k > 6
+        int k = openOrders.size();
+        if (k > 6) {
+            return "VAR_OPEN_ORDER_CASES_UNBOUNDED_BLOCKED";
+        }
+
+        // Compute baseline correlated portfolio VaR (ledger-only and with all open orders) - fail closed if unavailable
+        Map<String, BigDecimal> ledgerMv = marketValuesByInstrument(ledgerQtyByInst, priceByInstrument);
+        Map<String, BigDecimal> fullOpenMv = marketValuesByInstrument(fullOpenQtyByInst, priceByInstrument);
+        var baselineLedgerOpt = riskManagementService.tryCalculateCorrelatedPortfolioVar(cmd.accountId(), ledgerMv);
+        var baselineFullOpenOpt = riskManagementService.tryCalculateCorrelatedPortfolioVar(cmd.accountId(), fullOpenMv);
         if (baselineLedgerOpt.isEmpty() || baselineFullOpenOpt.isEmpty()) {
             return "VAR_CALCULATION_UNAVAILABLE_BLOCKED";
         }
         BigDecimal maxAllowedVar = baselineLedgerOpt.get().min(baselineFullOpenOpt.get());
 
-        // Evaluate projected VaR across 0% (no open fills), 50% (partial fills), and 100% (full fills) of open orders
-        // combined with 50% (partial) and 100% (full) fill of the new order.
-        BigDecimal[] openFractions = {BigDecimal.ZERO, new BigDecimal("0.5"), BigDecimal.ONE};
-        BigDecimal[] newFractions = {new BigDecimal("0.5"), BigDecimal.ONE};
-        for (BigDecimal openFrac : openFractions) {
-            for (BigDecimal newFrac : newFractions) {
+        // Enumerate all 3^k independent combinations of {0%, 50%, 100%} for each open order x {50%, 100%} for new order
+        BigDecimal[] fracs = {BigDecimal.ZERO, new BigDecimal("0.5"), BigDecimal.ONE};
+        BigDecimal[] newFracs = {new BigDecimal("0.5"), BigDecimal.ONE};
+        int totalOpenCombos = 1;
+        for (int i = 0; i < k; i++) {
+            totalOpenCombos *= 3;
+        }
+        for (int mask = 0; mask < totalOpenCombos; mask++) {
+            for (BigDecimal newFrac : newFracs) {
                 Map<String, BigDecimal> scenarioQty = new HashMap<>(ledgerQtyByInst);
-                for (ExecutionOrder open : openOrders) {
+                int tmp = mask;
+                for (int j = 0; j < k; j++) {
+                    BigDecimal openFrac = fracs[tmp % 3];
+                    tmp /= 3;
+                    ExecutionOrder open = openOrders.get(j);
                     BigDecimal rem = open.getQuantity().subtract(open.getFilledQuantity()).multiply(openFrac);
                     if (rem.signum() > 0) {
                         BigDecimal signed = open.getSide() == Side.BUY ? rem : rem.negate();
@@ -307,9 +355,9 @@ public class OrderExecutionService {
                     }
                 }
                 scenarioQty.merge(cmd.instrumentId(), signedOrder.multiply(newFrac), BigDecimal::add);
-                BigDecimal scenarioNet = netMarketValue(scenarioQty, priceByInstrument);
-                var projectedOpt = riskManagementService.tryCalculateProjectedVar(
-                        cmd.accountId(), scenarioNet.abs());
+                Map<String, BigDecimal> scenarioMv = marketValuesByInstrument(scenarioQty, priceByInstrument);
+                var projectedOpt = riskManagementService.tryCalculateCorrelatedPortfolioVar(
+                        cmd.accountId(), scenarioMv);
                 if (projectedOpt.isEmpty()) {
                     return "VAR_CALCULATION_UNAVAILABLE_BLOCKED";
                 }
@@ -321,14 +369,14 @@ public class OrderExecutionService {
         return null;
     }
 
-    private static BigDecimal netMarketValue(
+    private static Map<String, BigDecimal> marketValuesByInstrument(
             Map<String, BigDecimal> qtyByInst, Map<String, BigDecimal> priceByInst) {
-        BigDecimal net = BigDecimal.ZERO;
+        Map<String, BigDecimal> mv = new HashMap<>();
         for (var e : qtyByInst.entrySet()) {
             BigDecimal px = priceByInst.getOrDefault(e.getKey(), BigDecimal.ONE);
-            net = net.add(e.getValue().multiply(px));
+            mv.put(e.getKey(), e.getValue().multiply(px));
         }
-        return net;
+        return mv;
     }
 
     public static boolean isRiskReducing(Side side, BigDecimal orderQty, BigDecimal currentPositionQty) {

@@ -5,6 +5,7 @@ import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
 import com.finops.platform.ledger.Trade;
 import com.finops.platform.ledger.TradeRepository;
+import com.finops.platform.referencedata.AccountRepository;
 import com.finops.platform.referencedata.CorporateActionRepository;
 import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
@@ -44,6 +45,7 @@ public class ReconciliationEngineService {
     private final FailPenaltyCalculator penaltyCalculator;
     private final AuditLogService auditLogService;
     private final TenantAccessService tenantAccessService;
+    private final AccountRepository accountRepository;
 
     public ReconciliationEngineService(
             ExternalConfirmationRepository confirmationRepository,
@@ -56,7 +58,8 @@ public class ReconciliationEngineService {
             FailRiskPredictor failPredictor,
             FailPenaltyCalculator penaltyCalculator,
             AuditLogService auditLogService,
-            TenantAccessService tenantAccessService) {
+            TenantAccessService tenantAccessService,
+            AccountRepository accountRepository) {
         this.confirmationRepository = confirmationRepository;
         this.matchRepository = matchRepository;
         this.exceptionRepository = exceptionRepository;
@@ -68,11 +71,14 @@ public class ReconciliationEngineService {
         this.penaltyCalculator = penaltyCalculator;
         this.auditLogService = auditLogService;
         this.tenantAccessService = tenantAccessService;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
     public ExternalConfirmation ingestConfirmation(ExternalConfirmation confirmation, String actor) {
         tenantAccessService.assertCanAccessAccount(actor, confirmation.getAccountId());
+        accountRepository.findById(confirmation.getAccountId())
+                .ifPresent(acc -> confirmation.setTenantId(acc.getTenantId()));
         ExternalConfirmation saved = confirmationRepository.save(confirmation);
         auditLogService.record(actor, "CONFIRMATION_INGESTED", "EXTERNAL_CONFIRMATION",
                 saved.getConfirmationId(), saved.getExternalRef(), saved.getTimestamp().getEventTime());
@@ -217,7 +223,7 @@ public class ReconciliationEngineService {
             conf.markException();
             confirmationRepository.save(conf);
 
-            exceptionRepository.save(new ReconciliationException(
+            ReconciliationException ex = new ReconciliationException(
                     UUID.randomUUID().toString(),
                     breakType,
                     closest != null ? closest.getTradeId() : null,
@@ -230,7 +236,9 @@ public class ReconciliationEngineService {
                     penalties.financingCost(),
                     conf.getCurrency(),
                     suggestedFix,
-                    new BitemporalTimestamp(now, now)));
+                    new BitemporalTimestamp(now, now));
+            ex.setTenantId(conf.getTenantId());
+            exceptionRepository.save(ex);
             exceptionCount++;
         }
 
@@ -261,6 +269,7 @@ public class ReconciliationEngineService {
     public ReconciliationException decideException(String exceptionId, boolean approve, String approver, String note) {
         ReconciliationException ex = exceptionRepository.findById(exceptionId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown exception: " + exceptionId));
+        tenantAccessService.assertCanAccessTenant(approver, ex.getTenantId());
         if (ex.getStatus() == ExceptionStatus.APPROVED_FIX || ex.getStatus() == ExceptionStatus.REJECTED) {
             throw new IllegalStateException("Exception already decided: " + ex.getStatus());
         }

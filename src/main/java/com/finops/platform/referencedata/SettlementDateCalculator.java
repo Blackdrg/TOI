@@ -48,7 +48,7 @@ public class SettlementDateCalculator {
         }
 
         LocalDate current = tradeDate;
-        int remaining = cycle.getDays();
+        int remaining = cycle.daysFor(tradeDate);
         while (remaining > 0) {
             current = current.plusDays(1);
             if (!calendar.isYearVerified(current.getYear())) {

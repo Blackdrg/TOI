@@ -56,17 +56,23 @@ public class DataQualityController {
                 request.sourceName(), request.format(), request.remotePath(), raw, null, actor);
     }
 
+    private static final int MAX_INGEST_BYTES = 2 * 1024 * 1024;
+
     @PostMapping("/ingest")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public DataCleaningService.IngestResult ingest(@Valid @RequestBody IngestFileRequest request, Principal principal) {
         String actor = principal != null ? principal.getName() : null;
         tenantAccessService.requireUser(actor);
+        byte[] bytes = request.content().getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_INGEST_BYTES) {
+            throw new IllegalArgumentException("Ingest payload exceeds 2 MB limit");
+        }
         return cleaningService.ingestPriceFile(
                 request.sourceName(),
                 request.format(),
                 request.fileName(),
-                request.content().getBytes(StandardCharsets.UTF_8),
+                bytes,
                 null,
                 actor);
     }

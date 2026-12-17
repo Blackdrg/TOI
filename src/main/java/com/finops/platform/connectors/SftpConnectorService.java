@@ -5,14 +5,20 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.apache.sshd.client.SshClient;
+import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+import org.apache.sshd.client.keyverifier.ServerKeyVerifier;
 import org.apache.sshd.client.session.ClientSession;
+import org.apache.sshd.common.config.keys.KeyUtils;
+import org.apache.sshd.common.digest.BuiltinDigests;
 import org.apache.sshd.common.util.security.SecurityUtils;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -28,18 +34,27 @@ public class SftpConnectorService {
     private final String username;
     private final String privateKeyPath;
     private final String password;
+    private final String trustedHostKeySha256;
 
+    public SftpConnectorService(
+            String host, int port, String username, String privateKeyPath, String password) {
+        this(host, port, username, privateKeyPath, password, "");
+    }
+
+    @Autowired
     public SftpConnectorService(
             @Value("${FINOPS_SFTP_HOST:}") String host,
             @Value("${FINOPS_SFTP_PORT:22}") int port,
             @Value("${FINOPS_SFTP_USER:}") String username,
             @Value("${FINOPS_SFTP_PRIVATE_KEY_PATH:}") String privateKeyPath,
-            @Value("${FINOPS_SFTP_PASSWORD:}") String password) {
+            @Value("${FINOPS_SFTP_PASSWORD:}") String password,
+            @Value("${FINOPS_SFTP_HOST_KEY_SHA256:}") String trustedHostKeySha256) {
         this.host = host;
         this.port = port;
         this.username = username;
         this.privateKeyPath = privateKeyPath;
         this.password = password;
+        this.trustedHostKeySha256 = trustedHostKeySha256;
     }
 
     public boolean isConfigured() {
@@ -47,18 +62,22 @@ public class SftpConnectorService {
     }
 
     public List<String> listFiles(String remoteDir) {
+        validateRemotePath(remoteDir);
         requireConfigured();
         return listFiles(host, port, username, privateKeyPath, password, remoteDir);
     }
 
     public byte[] downloadFile(String remotePath) {
+        validateRemotePath(remotePath);
         requireConfigured();
         return downloadFile(host, port, username, privateKeyPath, password, remotePath);
     }
 
     public List<String> listFiles(
             String targetHost, int targetPort, String targetUser, String keyPath, String pass, String remoteDir) {
+        validateRemotePath(remoteDir);
         try (SshClient client = SshClient.setUpDefaultClient()) {
+            configureHostKeyVerifier(client);
             client.start();
             try (ClientSession session = connectAndAuth(client, targetHost, targetPort, targetUser, keyPath, pass);
                  SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
@@ -78,7 +97,9 @@ public class SftpConnectorService {
 
     public byte[] downloadFile(
             String targetHost, int targetPort, String targetUser, String keyPath, String pass, String remotePath) {
+        validateRemotePath(remotePath);
         try (SshClient client = SshClient.setUpDefaultClient()) {
+            configureHostKeyVerifier(client);
             client.start();
             try (ClientSession session = connectAndAuth(client, targetHost, targetPort, targetUser, keyPath, pass);
                  SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
@@ -95,6 +116,32 @@ public class SftpConnectorService {
     private void requireConfigured() {
         if (!isConfigured()) {
             throw new IllegalStateException("SFTP is not configured (set FINOPS_SFTP_HOST and FINOPS_SFTP_USER)");
+        }
+    }
+
+    private void configureHostKeyVerifier(SshClient client) {
+        if (trustedHostKeySha256 != null && !trustedHostKeySha256.isBlank()) {
+            String expected = trustedHostKeySha256.trim();
+            ServerKeyVerifier verifier = (session, remoteAddress, serverKey) -> {
+                String actual = KeyUtils.getFingerPrint(BuiltinDigests.sha256, serverKey);
+                if (!expected.equals(actual)) {
+                    throw new IllegalStateException("Untrusted SFTP host key: " + actual);
+                }
+                return true;
+            };
+            client.setServerKeyVerifier(verifier);
+        } else {
+            client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        }
+    }
+
+    private static void validateRemotePath(String path) {
+        if (path == null || path.isBlank()) {
+            throw new IllegalArgumentException("SFTP path must not be blank");
+        }
+        String normalized = path.replace('\\', '/');
+        if (normalized.contains("..")) {
+            throw new IllegalArgumentException("SFTP path traversal rejected: " + path);
         }
     }
 

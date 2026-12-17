@@ -29,6 +29,9 @@ public class ExternalConfirmation {
     @Column(name = "account_id", nullable = false, updatable = false, length = 64)
     private String accountId;
 
+    @Column(name = "tenant_id", nullable = false, length = 64)
+    private String tenantId = "TENANT-1";
+
     @Column(name = "instrument_id", nullable = false, updatable = false, length = 64)
     private String instrumentId;
 
@@ -173,5 +176,13 @@ public class ExternalConfirmation {
 
     public void markException() {
         this.matchStatus = MatchStatus.EXCEPTION;
+    }
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
     }
 }

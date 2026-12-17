@@ -55,6 +55,7 @@ class VarBreachEnforcementTest {
     @Autowired private InstrumentRepository instrumentRepository;
     @Autowired private CounterpartyRepository counterpartyRepository;
     @Autowired private RiskLimitRepository riskLimitRepository;
+    @Autowired private RiskManagementService riskManagementService;
     @Autowired private RiskSimulationRunRepository runRepository;
     @Autowired private RiskVarOverrideRepository overrideRepository;
     @Autowired private OrderExecutionService executionService;
@@ -150,8 +151,12 @@ class VarBreachEnforcementTest {
         List<OrderState> states = List.of(futures.get(0).get(), futures.get(1).get());
         assertThat(states).containsExactlyInAnyOrder(OrderState.OPEN, OrderState.REJECTED);
 
-        // 5. Portfolio-level hedge removal: add -40 INST-HEDGE @ 100 (matches remaining +40 INST-VAR -> net=0).
-        // Buying 20 INST-HEDGE removes hedge (|net| increases 0 -> 2000) -> BLOCKED!
+        // 5. Portfolio-level hedge removal: re-run VaR with correlated per-instrument returns, add -40 INST-HEDGE @ 100 (net=0).
+        // Buying 20 INST-HEDGE removes hedge (|net| and correlated VaR increase) -> BLOCKED!
+        double[] instRet = new double[]{0.02, -0.03, 0.015, -0.025, 0.01};
+        riskManagementService.runAndPersistVar(accountId, VarMethod.MONTE_CARLO, 1_000_000.0, instRet,
+                java.util.Map.of("INST-VAR", instRet, "INST-HEDGE", instRet),
+                0.99, 1, 42L, 1000, "USD", "trader1");
         tradeIngestionService.recordTrade(new TradeIngestionService.RecordTradeCommand(
                 "TRD-VAR-H-" + UUID.randomUUID(), accountId, "INST-HEDGE", "CP-VAR", Side.SELL,
                 new BigDecimal("40"), new BigDecimal("100.00"), t0.plusSeconds(5), "OMS", null), "trader1");

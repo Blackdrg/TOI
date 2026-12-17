@@ -218,14 +218,22 @@ finops:
         trading-calendar-id: IN_TRADING
         settlement-calendar-id: IN_SETTLEMENT
         days: 1
+      # UK T+2 migrating to T+1 on 2027-10-11 (FCA / Accelerated Settlement Taskforce).
       UK_CASH_EQUITY:
         trading-calendar-id: UK_TRADING
         settlement-calendar-id: UK_SETTLEMENT
         days: 2
+        transitions:
+          - effective-from: 2027-10-11
+            days: 1
+      # EU T+2 migrating to T+1 on 2027-10-11 (ESMA CSDR).
       EU_CASH_EQUITY:
         trading-calendar-id: EU_TRADING
         settlement-calendar-id: EU_SETTLEMENT
         days: 2
+        transitions:
+          - effective-from: 2027-10-11
+            days: 1
   reconciliation:
     escalation-interval-ms: 300000
     escalation-owner: ops_checker

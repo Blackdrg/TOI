@@ -29,7 +29,20 @@ public class PreTradeControlService {
             BigDecimal limitPrice,
             BigDecimal referencePrice,
             BigDecimal currentPositionQty) {
-        if (!killSwitchService.isOrderSubmissionAllowed()) {
+        return validate(clientOrderId, null, quantity, limitPrice, referencePrice, currentPositionQty);
+    }
+
+    public CheckResult validate(
+            String clientOrderId,
+            String tenantId,
+            BigDecimal quantity,
+            BigDecimal limitPrice,
+            BigDecimal referencePrice,
+            BigDecimal currentPositionQty) {
+        boolean allowed = tenantId != null
+                ? killSwitchService.isOrderSubmissionAllowedForTenant(tenantId)
+                : killSwitchService.isOrderSubmissionAllowed();
+        if (!allowed) {
             return CheckResult.reject("SAFE_MODE_OR_KILL_SWITCH_ACTIVE");
         }
         if (orderRepository.existsByClientOrderId(clientOrderId)) {

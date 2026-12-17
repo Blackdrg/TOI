@@ -3,6 +3,9 @@ package com.finops.platform.workflow;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
+import com.finops.platform.referencedata.AccountRepository;
+import com.finops.platform.security.PlatformUser;
+import com.finops.platform.security.TenantAccessService;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,14 +21,20 @@ public class MakerCheckerService {
     private final ApprovalRequestRepository repository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final TenantAccessService tenantAccessService;
+    private final AccountRepository accountRepository;
 
     public MakerCheckerService(
             ApprovalRequestRepository repository,
             AuditLogService auditLogService,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            TenantAccessService tenantAccessService,
+            AccountRepository accountRepository) {
         this.repository = repository;
         this.auditLogService = auditLogService;
         this.eventPublisher = eventPublisher;
+        this.tenantAccessService = tenantAccessService;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
@@ -35,10 +44,19 @@ public class MakerCheckerService {
         DecimalRules.requirePresent(payload, "payload");
         DecimalRules.requirePresent(maker, "maker");
 
+        PlatformUser user = tenantAccessService.requireUser(maker);
+        String tenantId = user.getTenantId();
+        var acctOpt = accountRepository.findById(entityId);
+        if (acctOpt.isPresent()) {
+            tenantAccessService.assertCanAccessTenant(maker, acctOpt.get().getTenantId());
+            tenantId = acctOpt.get().getTenantId();
+        }
+
         Instant now = Instant.now();
         String requestId = UUID.randomUUID().toString();
         ApprovalRequest request = new ApprovalRequest(
                 requestId, requestType, entityId, payload, maker, new BitemporalTimestamp(now, now));
+        request.setTenantId(tenantId);
         ApprovalRequest saved = repository.save(request);
 
         auditLogService.record(maker, "APPROVAL_SUBMITTED", "APPROVAL_REQUEST", requestId, payload, now);
@@ -52,6 +70,7 @@ public class MakerCheckerService {
 
         ApprovalRequest request = repository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown approval request: " + requestId));
+        tenantAccessService.assertCanAccessTenant(checker, request.getTenantId());
 
         if (request.getStatus() != ApprovalStatus.PENDING) {
             throw new IllegalStateException("Approval request already decided: " + request.getStatus());

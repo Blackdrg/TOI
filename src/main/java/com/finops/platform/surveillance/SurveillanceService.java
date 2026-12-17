@@ -163,6 +163,7 @@ public class SurveillanceService {
             String caseId, CaseStatus status, boolean truePositive, String notes, String decidedBy) {
         SurveillanceCase c = caseRepository.findById(caseId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown surveillance case: " + caseId));
+        tenantAccessService.assertCanAccessAccount(decidedBy, c.getAccountId());
         c.decide(status, truePositive, notes, decidedBy);
         SurveillanceCase saved = caseRepository.save(c);
         auditLogService.record(decidedBy, "SURVEILLANCE_CASE_DECIDED", "SURVEILLANCE_CASE",
