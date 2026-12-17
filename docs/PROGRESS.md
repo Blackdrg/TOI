@@ -2,8 +2,8 @@
 
 | Stage | Status | Commit | Notes |
 |---|---|---|---|
-| **0: Safety** | `DONE` | pending | F-01..F-05, F-07 fixed in `51c0804`; F-06, F-09, F-10, F-13, F-14, F-15 fixed & verified; 77/77 Java tests, 12/12 Vitest, 11 Stage 0 Playwright screenshots, Python recalculation PASS; F-08 container tests `NOT DONE` (Docker offline); F-11 `UNVERIFIED`. |
-| **1: Discovery** | `PENDING` | — | Waiting for Stage 0 completion & `"continue"` |
+| **0: Safety** | `DONE` | `84d68a4` | F-01..F-05, F-07 fixed in `51c0804`; F-06, F-09, F-10, F-13, F-14, F-15 fixed & verified; 77/77 Java tests, 12/12 Vitest, 11 Stage 0 Playwright screenshots, Python recalculation PASS; F-08 container tests `NOT DONE` (Docker offline); F-11 `UNVERIFIED`. |
+| **1: Discovery** | `DONE` | pending | Screen inventory, traceability matrix, keymap & mnemonic spec, 5 ADRs, licence/font cost audit, and Playwright-verified clickable prototype (`prototype.html`, 4 screenshots). |
 | **2: Design System** | `PENDING` | — | — |
 | **3: Shell** | `PENDING` | — | — |
 | **4: Streaming** | `PENDING` | — | — |

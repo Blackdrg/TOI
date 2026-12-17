@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FinOps Terminal — Stage 1 Clickable Prototype</title>
+  <style>
+    :root {
+      --bg: #090b0e; --surface: #0f1318; --surface-2: #151b22; --border: #232b36;
+      --text: #e6edf3; --muted: #7d8590; --accent: #f59e0b; --up: #22c55e; --down: #ef4444;
+      --fdc3-red: #ef4444; --fdc3-blue: #3b82f6; --fdc3-green: #22c55e; --fdc3-amber: #f59e0b;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 12px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .num { font-variant-numeric: tabular-nums lining-nums; font-family: var(--font-mono); }
+    /* Top Command Bar */
+    .cmdbar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--surface); border-bottom: 1px solid var(--border); height: 32px; }
+    .brand { font-family: var(--font-mono); font-weight: 700; color: var(--accent); letter-spacing: 0.06em; font-size: 11px; }
+    .cmd-input { flex: 1; background: #06080a; border: 1px solid var(--border); color: var(--text); font-family: var(--font-mono); font-size: 12px; padding: 3px 8px; outline: none; }
+    .cmd-input:focus { border-color: var(--accent); }
+    .btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 2px 8px; font-size: 11px; cursor: pointer; font-family: var(--font-mono); }
+    .btn:hover, .btn.active { border-color: var(--accent); color: var(--accent); }
+    .status-pill { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border: 1px solid var(--border); color: var(--up); }
+    /* Workspace Grid */
+    .workspace { flex: 1; display: grid; gap: 1px; background: var(--border); overflow: hidden; }
+    .workspace.grid-2x2 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+    .workspace.grid-1x1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    .panel { background: var(--bg); display: flex; flex-direction: column; overflow: hidden; border: 1px solid transparent; }
+    .panel.focused { border-color: var(--accent); }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; background: var(--surface); border-bottom: 1px solid var(--border); height: 24px; padding: 0 6px; }
+    .tabs { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+    .tab { padding: 2px 8px; font-size: 11px; font-family: var(--font-mono); color: var(--muted); cursor: pointer; border-right: 1px solid var(--border); white-space: nowrap; }
+    .tab.active { color: var(--text); background: var(--bg); border-top: 2px solid var(--accent); }
+    .fdc3-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; cursor: pointer; margin-right: 4px; }
+    .panel-body { flex: 1; overflow: auto; padding: 4px 6px; }
+    /* Zero-Chrome High-Density Grid */
+    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); padding: 3px 4px; font-size: 10px; text-transform: uppercase; }
+    th.oblique { transform: skewX(-12deg); }
+    td { padding: 2px 4px; border-bottom: 1px solid #141920; }
+    tr:hover { background: var(--surface-2); cursor: pointer; }
+    .up { color: var(--up); } .down { color: var(--down); }
+    .breadcrumb { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-bottom: 4px; display: flex; gap: 6px; }
+    .breadcrumb span { cursor: pointer; color: var(--accent); }
+    /* Launchpad / App Launcher Modal */
+    .overlay { position: fixed; inset: 32px 0 0 0; background: rgba(6,8,10,0.92); display: none; padding: 16px; z-index: 20; }
+    .overlay.open { display: block; }
+    .launchpad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .widget { background: var(--surface); border: 1px solid var(--border); padding: 8px; min-height: 140px; }
+    .widget-title { font-family: var(--font-mono); font-size: 11px; color: var(--accent); margin-bottom: 6px; border-bottom: 1px solid var(--border); padding-bottom: 3px; }
+  </style>
+</head>
+<body>
+  <header class="cmdbar">
+    <span class="brand">FINOPS//TERM</span>
+    <input id="cmd" class="cmd-input" placeholder="Command: AAPL RISK | CTX MSFT | LPAD | APPS | WHATIF (Ctrl+K)" />
+    <button class="btn active" id="btnLayout" title="Alt+L">2x2</button>
+    <button class="btn" id="btnLaunchpad" title="Alt+0">LPAD</button>
+    <button class="btn" id="btnApps" title="Alt+Space">APPS</button>
+    <span class="status-pill" id="tickRate">STREAM: LIVE (10k sym sim)</span>
+  </header>
+
+  <main id="ws" class="workspace grid-2x2"></main>
+
+  <section id="launchpad" class="overlay">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+      <strong style="font-family:var(--font-mono);color:var(--accent);">LAUNCHPAD // PERSISTENT WORKSPACE</strong>
+      <button class="btn" onclick="toggleOverlay('launchpad')">ESC CLOSE</button>
+    </div>
+    <div class="launchpad-grid">
+      <div class="widget"><div class="widget-title">LIVE QUOTE STRIP (FDC3: RED)</div><div id="lpQuotes" class="num"></div></div>
+      <div class="widget"><div class="widget-title">VAR BREACH &amp; OVERRIDE STATUS</div><div class="num">99% 1D VaR: \$1,420,500<br/>Limit: \$1,500,000<br/><span class="up">STATUS: WITHIN LIMIT</span></div></div>
+      <div class="widget"><div class="widget-title">SETTLEMENT CALENDAR (T+1)</div><div class="num">US_EQUITY: T+1<br/>UK/EU: T+1 from 2027-10-11<br/><span style="color:var(--accent)">IN_EQUITY 2027: REFUSED (UNPUBLISHED)</span></div></div>
+    </div>
+  </section>
+
+  <section id="apps" class="overlay">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+      <strong style="font-family:var(--font-mono);color:var(--accent);">UNIFIED APP LAUNCHER (Alt+Space)</strong>
+      <button class="btn" onclick="toggleOverlay('apps')">ESC CLOSE</button>
+    </div>
+    <div class="launchpad-grid">
+      <button class="widget" onclick="runCmd('OVERVIEW')"><div class="widget-title">1. OVERVIEW (Alt+1)</div>Portfolio &amp; Firm Summary</button>
+      <button class="widget" onclick="runCmd('RISK')"><div class="widget-title">5. RISK &amp; VAR (Alt+5)</div>VaR, Stress, Overrides</button>
+      <button class="widget" onclick="runCmd('EXEC')"><div class="widget-title">7. EXECUTION (Alt+7)</div>Order Ticket, FIX Blotter, Kill Switch</button>
+      <button class="widget" onclick="runCmd('RECON')"><div class="widget-title">4. RECONCILIATION (Alt+4)</div>Exceptions &amp; T+1 Settlement</button>
+      <button class="widget" onclick="runCmd('WHATIF')"><div class="widget-title">WHAT-IF WORKSPACE (Alt+W)</div>Isolated Simulation Scratchpad</button>
+      <button class="widget" onclick="runCmd('LEGACY')"><div class="widget-title">LEGACY ADAPTER</div>Sandboxed &lt;webview&gt; + FDC3</button>
+    </div>
+  </section>
+
+  <script>
+    const symbols = [
+      { sym: 'AAPL', px: 228.45, chg: +1.24, qty: 12000, varPct: 18.2 },
+      { sym: 'MSFT', px: 441.10, chg: -0.62, qty: 8500, varPct: 14.7 },
+      { sym: 'NVDA', px: 138.90, chg: +2.85, qty: 25000, varPct: 29.4 },
+      { sym: 'JPM',  px: 214.30, chg: +0.41, qty: 6400, varPct: 9.1 },
+      { sym: 'INFY', px: 22.15,  chg: -0.18, qty: 40000, varPct: 6.8 }
+    ];
+    const panels = [
+      { id: 0, fdc3: 'red',   ctx: 'AAPL', tabs: ['OVERVIEW', 'PORTFOLIO'], active: 0, drill: ['FIRM', 'BOOK-EQ-US'] },
+      { id: 1, fdc3: 'red',   ctx: 'AAPL', tabs: ['RISK', 'VAR', 'WHATIF'], active: 0, drill: ['FIRM', 'VAR-99'] },
+      { id: 2, fdc3: 'blue',  ctx: 'MSFT', tabs: ['EXEC', 'FIX-BLOTTER'], active: 0, drill: ['FIRM', 'ORDERS'] },
+      { id: 3, fdc3: 'green', ctx: 'NVDA', tabs: ['RECON', 'LEDGER', 'AUDIT'], active: 0, drill: ['FIRM', 'EXCEPTIONS'] }
+    ];
+    let focused = 0, layout = '2x2';
+
+    function render() {
+      const ws = document.getElementById('ws');
+      ws.className = 'workspace ' + (layout === '2x2' ? 'grid-2x2' : 'grid-1x1');
+      ws.innerHTML = '';
+      const visible = layout === '2x2' ? panels : [panels[focused]];
+      visible.forEach(p => {
+        const el = document.createElement('section');
+        el.className = 'panel' + (p.id === focused ? ' focused' : '');
+        el.onclick = () => { focused = p.id; render(); };
+        const tabHtml = p.tabs.map((t, i) => `<span class="tab ${i===p.active?'active':''}" onclick="event.stopPropagation();panels[${p.id}].active=${i};render()">${t}</span>`).join('');
+        const rows = symbols.map(s => `<tr onclick="event.stopPropagation();setCtx('${p.fdc3}','${s.sym}')">
+          <td class="num"><strong>${s.sym}</strong></td>
+          <td class="num">${s.px.toFixed(2)}</td>
+          <td class="num ${s.chg>=0?'up':'down'}">${s.chg>=0?'+':''}${s.chg.toFixed(2)}%</td>
+          <td class="num">${s.qty.toLocaleString()}</td>
+          <td class="num">${s.varPct.toFixed(1)}%</td>
+        </tr>`).join('');
+        el.innerHTML = `
+          <div class="panel-header">
+            <div class="tabs">${tabHtml}</div>
+            <div class="num" style="font-size:10px;display:flex;align-items:center;gap:4px;">
+              <span class="fdc3-dot" style="background:var(--fdc3-${p.fdc3})" title="FDC3 Group: ${p.fdc3}"></span>
+              <span>CTX:${p.ctx}</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="breadcrumb">${p.drill.map((d,idx)=>`<span onclick="event.stopPropagation();panels[${p.id}].drill=panels[${p.id}].drill.slice(0,${idx+1});render()">${d}</span>`).join(' / ')}</div>
+            <table><thead><tr><th>SYM</th><th class="oblique">LAST</th><th class="oblique">CHG%</th><th class="oblique">POS</th><th class="oblique">VAR%</th></tr></thead><tbody>${rows}</tbody></table>
+          </div>`;
+        ws.appendChild(el);
+      });
+      document.getElementById('lpQuotes').innerHTML = symbols.map(s => `${s.sym} ${s.px.toFixed(2)} (${s.chg>=0?'+':''}${s.chg.toFixed(2)}%)`).join('<br/>');
+    }
+
+    function setCtx(group, sym) {
+      panels.forEach(p => { if (p.fdc3 === group) p.ctx = sym; });
+      render();
+    }
+    function toggleOverlay(id) {
+      document.getElementById(id).classList.toggle('open');
+    }
+    function runCmd(raw) {
+      const parts = raw.trim().toUpperCase().split(/\s+/);
+      if (!parts[0]) return;
+      if (parts[0] === 'LPAD') { toggleOverlay('launchpad'); return; }
+      if (parts[0] === 'APPS') { toggleOverlay('apps'); return; }
+      if (parts[0] === 'CTX' && parts[1]) { setCtx(panels[focused].fdc3, parts[1]); return; }
+      const p = panels[focused];
+      if (symbols.some(s => s.sym === parts[0])) {
+        setCtx(p.fdc3, parts[0]);
+        if (parts[1]) { if (!p.tabs.includes(parts[1])) p.tabs.push(parts[1]); p.active = p.tabs.indexOf(parts[1]); }
+      } else {
+        if (!p.tabs.includes(parts[0])) p.tabs.push(parts[0]);
+        p.active = p.tabs.indexOf(parts[0]);
+      }
+      document.getElementById('apps').classList.remove('open');
+      document.getElementById('launchpad').classList.remove('open');
+      render();
+    }
+
+    document.getElementById('cmd').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { runCmd(e.target.value); e.target.value = ''; }
+    });
+    document.getElementById('btnLayout').onclick = () => { layout = layout === '2x2' ? '1x1' : '2x2'; document.getElementById('btnLayout').textContent = layout; render(); };
+    document.getElementById('btnLaunchpad').onclick = () => toggleOverlay('launchpad');
+    document.getElementById('btnApps').onclick = () => toggleOverlay('apps');
+    window.addEventListener('keydown', e => {
+      if ((e.ctrlKey && e.key.toLowerCase() === 'k') || e.key === 'F2') { e.preventDefault(); document.getElementById('cmd').focus(); }
+      if (e.altKey && e.key.toLowerCase() === 'l') { e.preventDefault(); document.getElementById('btnLayout').click(); }
+      if (e.altKey && e.code === 'Space') { e.preventDefault(); toggleOverlay('apps'); }
+      if (e.key === 'Escape') { document.getElementById('apps').classList.remove('open'); document.getElementById('launchpad').classList.remove('open'); }
+    });
+
+    setInterval(() => {
+      const s = symbols[Math.floor(Math.random() * symbols.length)];
+      const delta = (Math.random() - 0.5) * 0.4;
+      s.px = Math.max(1, s.px + delta);
+      s.chg += delta * 0.1;
+      render();
+    }, 500);
+    render();
+  </script>
+</body>
+</html>
