@@ -1,0 +1,113 @@
+/* FinOps Terminal — W3C Tokenized CSS Custom Properties ("Invisible UI") */
+:root,
+[data-theme="obsidian"] {
+  --fin-font-sans: 'Inter', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --fin-font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  --fin-bg: #090b0e;
+  --fin-surface: #0f1318;
+  --fin-surface-elevated: #151b22;
+  --fin-border: #232b36;
+  --fin-border-subtle: #141920;
+  --fin-text: #e6edf3;
+  --fin-text-muted: #7d8590;
+  --fin-accent: #f59e0b;
+  --fin-tick-up: #22c55e;
+  --fin-tick-down: #ef4444;
+  --fin-tick-flat: #94a3b8;
+  --fin-status-ok: #22c55e;
+  --fin-status-warn: #f59e0b;
+  --fin-status-breach: #ef4444;
+  --fin-status-stale: #eab308;
+  --fin-status-pending: #38bdf8;
+  --fin-fdc3-red: #ef4444;
+  --fin-fdc3-blue: #3b82f6;
+  --fin-fdc3-green: #22c55e;
+  --fin-fdc3-amber: #f59e0b;
+}
+
+[data-theme="slate"] {
+  --fin-bg: #f8fafc;
+  --fin-surface: #ffffff;
+  --fin-surface-elevated: #f1f5f9;
+  --fin-border: #cbd5e1;
+  --fin-border-subtle: #e2e8f0;
+  --fin-text: #0f172a;
+  --fin-text-muted: #475569;
+  --fin-accent: #0284c7;
+  --fin-tick-up: #15803d;
+  --fin-tick-down: #b91c1c;
+  --fin-tick-flat: #64748b;
+  --fin-status-ok: #15803d;
+  --fin-status-warn: #b45309;
+  --fin-status-breach: #b91c1c;
+  --fin-status-stale: #a16207;
+  --fin-status-pending: #0369a1;
+}
+
+[data-theme="amber"] {
+  --fin-bg: #050400;
+  --fin-surface: #110d00;
+  --fin-surface-elevated: #1b1502;
+  --fin-border: #4a3800;
+  --fin-border-subtle: #291f00;
+  --fin-text: #ffb000;
+  --fin-text-muted: #b37b00;
+  --fin-accent: #ffd166;
+  --fin-tick-up: #4ade80;
+  --fin-tick-down: #fb7185;
+  --fin-tick-flat: #d97706;
+  --fin-status-ok: #4ade80;
+  --fin-status-warn: #fbbf24;
+  --fin-status-breach: #fb7185;
+  --fin-status-stale: #facc15;
+  --fin-status-pending: #38bdf8;
+}
+
+:root,
+[data-density="compact"] {
+  --fin-font-size: 11px;
+  --fin-row-height: 20px;
+  --fin-cell-pad: 2px 4px;
+  --fin-header-height: 22px;
+}
+
+[data-density="standard"] {
+  --fin-font-size: 12px;
+  --fin-row-height: 24px;
+  --fin-cell-pad: 3px 6px;
+  --fin-header-height: 26px;
+}
+
+[data-density="comfort"] {
+  --fin-font-size: 13px;
+  --fin-row-height: 28px;
+  --fin-cell-pad: 4px 8px;
+  --fin-header-height: 30px;
+}
+
+.fin-tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-family: var(--fin-font-mono);
+}
+
+.fin-oblique-header {
+  display: inline-block;
+  transform: skewX(-12deg);
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--fin-text-muted);
+}
+
+@keyframes fin-flash-up {
+  0% { background-color: rgba(34, 197, 94, 0.35); }
+  100% { background-color: transparent; }
+}
+
+@keyframes fin-flash-down {
+  0% { background-color: rgba(239, 68, 68, 0.35); }
+  100% { background-color: transparent; }
+}
+
+.fin-tick-flash-up { animation: fin-flash-up 250ms ease-out; }
+.fin-tick-flash-down { animation: fin-flash-down 250ms ease-out; }
