@@ -1,0 +1,166 @@
+import React, { useMemo, useState } from 'react';
+import type { MfeId } from './mfeRegistry';
+import {
+  BreachBanner,
+  DepthBar,
+  HighDensityGrid,
+  KillSwitchBadge,
+  MfaCodeInput,
+  SparklineChart,
+  VarWaterfall,
+  type GridColumn,
+} from '../design-system';
+
+interface MfeContentProps {
+  mfeId: MfeId;
+  ticker: string;
+  mfaVerified: boolean;
+  onVerifyMfa: (code: string) => void;
+}
+
+const SAMPLE_POSITIONS = [
+  { id: '1', symbol: 'NVDA', qty: '12,500', price: '138.42', pnl: '+42,180', var99: '-18,400' },
+  { id: '2', symbol: 'AAPL', qty: '8,200', price: '229.15', pnl: '+11,940', var99: '-9,120' },
+  { id: '3', symbol: 'MSFT', qty: '6,400', price: '441.80', pnl: '-4,320', var99: '-12,650' },
+  { id: '4', symbol: 'TSLA', qty: '3,100', price: '254.90', pnl: '+19,800', var99: '-21,300' },
+  { id: '5', symbol: 'AMZN', qty: '5,000', price: '208.60', pnl: '+7,450', var99: '-10,200' },
+];
+
+export const MfeContent: React.FC<MfeContentProps> = ({
+  mfeId,
+  ticker,
+  mfaVerified,
+  onVerifyMfa,
+}) => {
+  const [mfaCode, setMfaCode] = useState('');
+  const [orderSide, setOrderSide] = useState<'BUY' | 'SELL'>('BUY');
+  const [orderQty, setOrderQty] = useState('1000');
+
+  const columns: GridColumn<(typeof SAMPLE_POSITIONS)[0]>[] = useMemo(
+    () => [
+      { key: 'symbol', label: 'SYMBOL', width: '90px' },
+      { key: 'qty', label: 'QTY', width: '90px', align: 'right' },
+      { key: 'price', label: 'LAST', width: '90px', align: 'right' },
+      { key: 'pnl', label: 'DAY P&L', width: '100px', align: 'right' },
+      { key: 'var99', label: 'VaR 99%', width: '100px', align: 'right' },
+    ],
+    []
+  );
+
+  if (mfeId === 'RISK') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-risk-${ticker}`}>
+        <div className="fin-mfe-kpis">
+          <span>
+            {ticker} VaR(99%): <strong className="fin-tabular">-$18,400</strong>
+          </span>
+          <span>
+            Beta: <strong className="fin-tabular">1.42</strong>
+          </span>
+          <span>
+            Delta: <strong className="fin-tabular">+0.68</strong>
+          </span>
+        </div>
+        <VarWaterfall
+          items={[
+            { label: 'Eq', value: -12400 },
+            { label: 'Vol', value: -4200 },
+            { label: 'Rates', value: 1800 },
+            { label: 'Net', value: -14800 },
+          ]}
+        />
+        <SparklineChart values={[132, 134, 133, 136, 138, 137, 138.42]} />
+      </div>
+    );
+  }
+
+  if (mfeId === 'PORT') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-port-${ticker}`}>
+        <HighDensityGrid
+          rows={SAMPLE_POSITIONS}
+          columns={columns}
+          rowHeight={26}
+          viewportHeight={180}
+        />
+      </div>
+    );
+  }
+
+  if (mfeId === 'ORDER') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-order-${ticker}`}>
+        <div className="fin-order-ticket">
+          <div className="fin-order-row">
+            <strong>{ticker}</strong>
+            <button
+              type="button"
+              className={`fin-btn ${orderSide === 'BUY' ? 'fin-btn-buy' : ''}`}
+              onClick={() => setOrderSide('BUY')}
+            >
+              BUY
+            </button>
+            <button
+              type="button"
+              className={`fin-btn ${orderSide === 'SELL' ? 'fin-btn-sell' : ''}`}
+              onClick={() => setOrderSide('SELL')}
+            >
+              SELL
+            </button>
+            <input
+              aria-label="Order Quantity"
+              className="fin-input fin-tabular"
+              value={orderQty}
+              onChange={(e) => setOrderQty(e.target.value)}
+            />
+          </div>
+          {!mfaVerified ? (
+            <div className="fin-mfa-box">
+              <span>Step-Up TOTP MFA required for execution:</span>
+              <MfaCodeInput
+                value={mfaCode}
+                onChange={(val) => {
+                  setMfaCode(val);
+                  if (val.length === 6) onVerifyMfa(val);
+                }}
+              />
+            </div>
+          ) : (
+            <div className="fin-mfa-ok">MFA Verified · Ready to route {orderSide} {orderQty} {ticker}</div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (mfeId === 'BOOK') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-book-${ticker}`}>
+        <DepthBar bidSize={4200} askSize={3100} />
+        <DepthBar bidSize={2800} askSize={5400} />
+        <DepthBar bidSize={6100} askSize={1900} />
+      </div>
+    );
+  }
+
+  if (mfeId === 'AUDIT') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-audit-${ticker}`}>
+        <KillSwitchBadge active={false} />
+        <BreachBanner metric="Desk VaR" value="$18,400" limit="$50,000" />
+      </div>
+    );
+  }
+
+  // LEGACY sandboxed view
+  return (
+    <div className="fin-mfe-body" data-testid={`mfe-legacy-${ticker}`}>
+      <iframe
+        title={`Legacy ${ticker}`}
+        sandbox="allow-scripts"
+        className="fin-legacy-frame"
+        srcDoc={`<html><body style="margin:8px;font-family:monospace;background:#0b0e14;color:#cbd5e1;"><div>SANDBOXED LEGACY VIEW · ${ticker}</div></body></html>`}
+      />
+    </div>
+  );
+};
