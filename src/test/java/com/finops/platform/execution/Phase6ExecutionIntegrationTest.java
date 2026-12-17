@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@org.springframework.context.annotation.Import(com.finops.platform.TestUserBootstrap.class)
+@org.springframework.context.annotation.Import({com.finops.platform.TestUserBootstrap.class, com.finops.platform.TestMfaHelper.class})
 class Phase6ExecutionIntegrationTest {
 
     @Autowired
@@ -46,7 +46,7 @@ class Phase6ExecutionIntegrationTest {
     private com.finops.platform.security.UserManagementService userManagementService;
 
     @Autowired
-    private com.finops.platform.security.TotpMfaService mfaService;
+    private com.finops.platform.TestMfaHelper testMfaHelper;
 
     @Autowired
     private AccountRepository accountRepository;
@@ -133,8 +133,7 @@ class Phase6ExecutionIntegrationTest {
                 .andExpect(jsonPath("$.implementationShortfallBps").value(50.0));
 
         // 3. Activate kill switch -> cancels open/partially-filled orders and blocks new orders (with MFA)
-        String complianceSecret = userManagementService.enrollMfa("compliance1", "admin1");
-        int complianceCode = mfaService.generateCodeForStep(complianceSecret, Instant.now().getEpochSecond() / 30);
+        int complianceCode = testMfaHelper.ensureEnrolledAndGetCode("compliance1");
         mockMvc.perform(post("/api/v1/execution/kill-switch/activate")
                         .with(httpBasic("compliance1", "change-me-compliance"))
                         .header("X-MFA-Code", complianceCode)

@@ -3,7 +3,9 @@ package com.finops.platform.execution;
 import jakarta.annotation.PostConstruct;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +18,7 @@ public class KillSwitchService {
     private final AtomicBoolean killSwitchActive = new AtomicBoolean(false);
     private final AtomicBoolean marketDataHealthy = new AtomicBoolean(true);
     private final AtomicBoolean riskChecksHealthy = new AtomicBoolean(true);
+    private final AtomicReference<String> activatedBy = new AtomicReference<>(null);
     private final ExecutionSafetyStateRepository stateRepository;
 
     public KillSwitchService() {
@@ -34,20 +37,45 @@ public class KillSwitchService {
                 killSwitchActive.set(s.isKillSwitchActive());
                 marketDataHealthy.set(s.isMarketDataHealthy());
                 riskChecksHealthy.set(s.isRiskChecksHealthy());
+                if (s.isKillSwitchActive()) {
+                    activatedBy.set(s.getUpdatedBy());
+                }
             });
         }
     }
 
     @Transactional
     public void activateKillSwitch() {
+        activateKillSwitch("system");
+    }
+
+    @Transactional
+    public void activateKillSwitch(String actor) {
         killSwitchActive.set(true);
-        persist(s -> s.setKillSwitchActive(true, "system"));
+        activatedBy.set(actor);
+        persist(s -> s.setKillSwitchActive(true, actor != null ? actor : "system"));
     }
 
     @Transactional
     public void resetKillSwitch() {
         killSwitchActive.set(false);
-        persist(s -> s.setKillSwitchActive(false, "system"));
+        activatedBy.set(null);
+        persist(s -> s.setKillSwitchActive(false, "system_reset"));
+    }
+
+    @Transactional
+    public void resetKillSwitch(String actor) {
+        String prevActivator = activatedBy.get();
+        if (actor == null || actor.isBlank()) {
+            throw new AccessDeniedException("Authenticated approver required to reset kill switch");
+        }
+        if (prevActivator != null && prevActivator.equalsIgnoreCase(actor)) {
+            throw new AccessDeniedException(
+                    "Kill switch reset requires a different approver than the activator (" + actor + ")");
+        }
+        killSwitchActive.set(false);
+        activatedBy.set(null);
+        persist(s -> s.setKillSwitchActive(false, actor));
     }
 
     @Transactional

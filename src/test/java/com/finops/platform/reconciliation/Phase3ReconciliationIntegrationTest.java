@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@org.springframework.context.annotation.Import(com.finops.platform.TestUserBootstrap.class)
+@org.springframework.context.annotation.Import({com.finops.platform.TestUserBootstrap.class, com.finops.platform.TestMfaHelper.class})
 class Phase3ReconciliationIntegrationTest {
 
     @Autowired
@@ -48,7 +48,7 @@ class Phase3ReconciliationIntegrationTest {
     private com.finops.platform.security.UserManagementService userManagementService;
 
     @Autowired
-    private com.finops.platform.security.TotpMfaService mfaService;
+    private com.finops.platform.TestMfaHelper testMfaHelper;
 
     @Autowired
     private CounterpartyRepository counterpartyRepository;
@@ -139,8 +139,7 @@ class Phase3ReconciliationIntegrationTest {
         assertThat(exceptions).hasSize(1);
         String exceptionId = exceptions.get(0).get("exceptionId").asText();
 
-        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
-        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         mockMvc.perform(post("/api/v1/reconciliation/exceptions/" + exceptionId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
                         .header("X-MFA-Code", checkerCode)

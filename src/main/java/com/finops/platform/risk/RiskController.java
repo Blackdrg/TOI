@@ -29,6 +29,7 @@ public class RiskController {
     private final com.finops.platform.referencedata.AccountRepository accountRepository;
     private final com.finops.platform.security.TenantAccessService tenantAccessService;
     private final com.finops.platform.security.UserManagementService userManagementService;
+    private final com.finops.platform.workflow.MakerCheckerService makerCheckerService;
 
     public RiskController(
             ExposureService exposureService,
@@ -38,7 +39,8 @@ public class RiskController {
             VarBacktester varBacktester,
             com.finops.platform.referencedata.AccountRepository accountRepository,
             com.finops.platform.security.TenantAccessService tenantAccessService,
-            com.finops.platform.security.UserManagementService userManagementService) {
+            com.finops.platform.security.UserManagementService userManagementService,
+            com.finops.platform.workflow.MakerCheckerService makerCheckerService) {
         this.exposureService = exposureService;
         this.riskService = riskService;
         this.stressTestEngine = stressTestEngine;
@@ -47,6 +49,7 @@ public class RiskController {
         this.accountRepository = accountRepository;
         this.tenantAccessService = tenantAccessService;
         this.userManagementService = userManagementService;
+        this.makerCheckerService = makerCheckerService;
     }
 
     @PostMapping("/exposure")
@@ -120,23 +123,36 @@ public class RiskController {
         return varBacktester.backtest(request.realizedLosses(), request.varForecast(), request.confidenceLevel());
     }
 
-    @PostMapping("/overrides")
+    @PostMapping("/overrides/request")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'OPS_CHECKER', 'ADMIN')")
-    public RiskVarOverride approveVarOverride(
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'ADMIN')")
+    public com.finops.platform.workflow.ApprovalRequest requestVarOverride(
             @Valid @RequestBody VarOverrideRequest request,
-            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
         String actor = principal != null ? principal.getName() : null;
         tenantAccessService.assertCanAccessAccount(actor, request.accountId());
+        String payload = String.format(
+                "{\"accountId\":\"%s\",\"durationMinutes\":%d,\"reason\":\"%s\"}",
+                request.accountId(), request.durationMinutes(), request.reason().replace("\"", "\\\""));
+        return makerCheckerService.submit("RISK_VAR_OVERRIDE", request.accountId(), payload, actor);
+    }
+
+    @PostMapping("/overrides/{requestId}/approve")
+    @PreAuthorize("hasAnyRole('COMPLIANCE_OFFICER', 'OPS_CHECKER', 'ADMIN')")
+    public com.finops.platform.workflow.ApprovalRequest approveVarOverride(
+            @org.springframework.web.bind.annotation.PathVariable String requestId,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            @RequestBody(required = false) Map<String, String> body,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         userManagementService.assertMfaVerified(actor, mfaCode);
-        return riskService.grantVarOverride(
-                request.accountId(), request.requestedBy(), actor, request.reason(), request.durationMinutes());
+        String reason = body != null ? body.getOrDefault("reason", "Approved VaR override") : "Approved VaR override";
+        return makerCheckerService.decide(requestId, true, actor, reason);
     }
 
     public record VarOverrideRequest(
             @NotBlank String accountId,
-            @NotBlank String requestedBy,
             @NotBlank String reason,
             int durationMinutes) {
     }

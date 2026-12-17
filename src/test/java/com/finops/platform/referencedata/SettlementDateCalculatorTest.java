@@ -49,6 +49,21 @@ class SettlementDateCalculatorTest {
     }
 
     @Test
+    void separatesUsTradingFromSettlementForColumbusDayAndVeteransDay() {
+        // US Columbus Day 2027-10-11: NYSE trading is OPEN, Fedwire/DTCC settlement is CLOSED -> T+1 settles 2027-10-12
+        LocalDate columbusDay = LocalDate.of(2027, 10, 11);
+        assertThat(calculator.isTradingDay(columbusDay, "US_CASH_EQUITY")).isTrue();
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 10, 8), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 10, 12));
+
+        // US Veterans Day 2027-11-11: NYSE trading is OPEN, Fedwire/DTCC settlement is CLOSED -> T+1 from Nov 10 settles Nov 12
+        LocalDate veteransDay = LocalDate.of(2027, 11, 11);
+        assertThat(calculator.isTradingDay(veteransDay, "US_CASH_EQUITY")).isTrue();
+        assertThat(calculator.calculateSettlementDate(LocalDate.of(2027, 11, 10), "US_CASH_EQUITY"))
+                .isEqualTo(LocalDate.of(2027, 11, 12));
+    }
+
+    @Test
     void refusesSettlementCalculationWhen2027ExchangeHolidaysAreUnpublished() {
         // NSE India 2027 holiday circular is unpublished -> must refuse 2027 settlement
         assertThatThrownBy(() -> calculator.calculateSettlementDate(LocalDate.of(2027, 1, 25), "IN_CASH_EQUITY"))

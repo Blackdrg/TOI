@@ -151,6 +151,8 @@ public class ReferenceConfigProperties {
 
     public static class SettlementCycleSpec {
         private String calendarId;
+        private String tradingCalendarId;
+        private String settlementCalendarId;
         private int days;
 
         public String getCalendarId() {
@@ -159,6 +161,30 @@ public class ReferenceConfigProperties {
 
         public void setCalendarId(String calendarId) {
             this.calendarId = calendarId;
+        }
+
+        public String getTradingCalendarId() {
+            return tradingCalendarId;
+        }
+
+        public void setTradingCalendarId(String tradingCalendarId) {
+            this.tradingCalendarId = tradingCalendarId;
+        }
+
+        public String getSettlementCalendarId() {
+            return settlementCalendarId;
+        }
+
+        public void setSettlementCalendarId(String settlementCalendarId) {
+            this.settlementCalendarId = settlementCalendarId;
+        }
+
+        public String effectiveTradingCalendarId() {
+            return tradingCalendarId != null && !tradingCalendarId.isBlank() ? tradingCalendarId : calendarId;
+        }
+
+        public String effectiveSettlementCalendarId() {
+            return settlementCalendarId != null && !settlementCalendarId.isBlank() ? settlementCalendarId : calendarId;
         }
 
         public int getDays() {

@@ -50,7 +50,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestUserBootstrap.class)
+@Import({TestUserBootstrap.class, TestMfaHelper.class})
 class Stage3AuditFixesRegressionTest {
 
     @Autowired
@@ -108,7 +108,7 @@ class Stage3AuditFixesRegressionTest {
     private com.finops.platform.workflow.MakerCheckerService makerCheckerService;
 
     @Autowired
-    private com.finops.platform.security.UserManagementService userManagementService;
+    private TestMfaHelper testMfaHelper;
 
     @AfterEach
     void cleanup() {
@@ -171,8 +171,7 @@ class Stage3AuditFixesRegressionTest {
                 .andReturn().getResponse().getContentAsString();
         String reqId = objectMapper.readTree(appResp).get("requestId").asText();
 
-        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
-        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         mockMvc.perform(post("/api/v1/approvals/" + reqId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
                         .header("X-MFA-Code", checkerCode)
@@ -225,7 +224,7 @@ class Stage3AuditFixesRegressionTest {
         assertThat(auditEventRepository.findAllByOrderBySeqNoAsc().stream()
                 .anyMatch(e -> "RISK_VAR_LIMIT_BREACHED".equals(e.getAction()))).isTrue();
 
-        // AUD-03: MFA-enabled user must pass valid X-MFA-Code for kill switch
+        // AUD-03: Kill switch activation requires authorised role (no MFA), while reset requires MFA + different approver
         String keyB64 = Base64.getEncoder().encodeToString(new byte[32]);
         var enc = new AesGcmEncryptionService(keyB64);
         String secret = mfaService.generateSecretBase32();
@@ -237,6 +236,10 @@ class Stage3AuditFixesRegressionTest {
                         .with(httpBasic("mfa_admin", "pass123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"test\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/execution/kill-switch/reset")
+                        .with(httpBasic("mfa_admin", "pass123")))
                 .andExpect(status().isForbidden());
     }
 }

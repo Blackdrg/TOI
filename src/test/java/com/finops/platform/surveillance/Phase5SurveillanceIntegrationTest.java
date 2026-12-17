@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@org.springframework.context.annotation.Import(com.finops.platform.TestUserBootstrap.class)
+@org.springframework.context.annotation.Import({com.finops.platform.TestUserBootstrap.class, com.finops.platform.TestMfaHelper.class})
 class Phase5SurveillanceIntegrationTest {
 
     @Autowired
@@ -34,10 +34,19 @@ class Phase5SurveillanceIntegrationTest {
     private com.finops.platform.security.UserManagementService userManagementService;
 
     @Autowired
-    private com.finops.platform.security.TotpMfaService mfaService;
+    private com.finops.platform.TestMfaHelper testMfaHelper;
+
+    @Autowired
+    private com.finops.platform.referencedata.AccountRepository accountRepository;
 
     @Test
     void versionsRulesDetectsWashTradeManagesCaseAndProducesRegulatoryReport() throws Exception {
+        if (!accountRepository.existsById("ACC-1")) {
+            Instant now = Instant.now();
+            accountRepository.save(new com.finops.platform.referencedata.Account(
+                    "ACC-1", "Default Book", "USD", "TENANT-1",
+                    new com.finops.platform.common.BitemporalTimestamp(now, now)));
+        }
         // 1. Create and approve a versioned rule (maker != checker)
         String ruleResp = mockMvc.perform(post("/api/v1/surveillance/rules")
                         .with(httpBasic("ops_maker", "change-me-maker"))
@@ -55,8 +64,7 @@ class Phase5SurveillanceIntegrationTest {
 
         String ruleVersionId = objectMapper.readTree(ruleResp).get("ruleVersionId").asText();
 
-        String complianceSecret = userManagementService.enrollMfa("compliance1", "admin1");
-        int complianceCode = mfaService.generateCodeForStep(complianceSecret, Instant.now().getEpochSecond() / 30);
+        int complianceCode = testMfaHelper.ensureEnrolledAndGetCode("compliance1");
 
         mockMvc.perform(post("/api/v1/surveillance/rules/" + ruleVersionId + "/approve")
                         .with(httpBasic("compliance1", "change-me-compliance"))

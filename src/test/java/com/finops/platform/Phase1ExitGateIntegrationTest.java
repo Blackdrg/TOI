@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@org.springframework.context.annotation.Import(TestUserBootstrap.class)
+@org.springframework.context.annotation.Import({TestUserBootstrap.class, TestMfaHelper.class})
 class Phase1ExitGateIntegrationTest {
 
     @Autowired
@@ -51,7 +51,7 @@ class Phase1ExitGateIntegrationTest {
     private com.finops.platform.security.UserManagementService userManagementService;
 
     @Autowired
-    private com.finops.platform.security.TotpMfaService mfaService;
+    private TestMfaHelper testMfaHelper;
 
     @BeforeEach
     void seedReferenceData() {
@@ -165,8 +165,7 @@ class Phase1ExitGateIntegrationTest {
                 .andExpect(status().isForbidden());
 
         // Different user with OPS_CHECKER role approves (with MFA)
-        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
-        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         mockMvc.perform(post("/api/v1/approvals/" + requestId + "/decide")
                         .with(httpBasic("ops_checker", "change-me-checker"))
                         .header("X-MFA-Code", checkerCode)

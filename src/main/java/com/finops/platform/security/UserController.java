@@ -51,7 +51,8 @@ public class UserController {
         if (!username.equals(actor)) {
             userService.assertMfaVerified(actor, mfaCode);
         }
-        String secret = userService.enrollMfa(username, actor);
+        Integer currentCodeForTarget = username.equals(actor) ? mfaCode : null;
+        String secret = userService.enrollMfa(username, actor, currentCodeForTarget);
         return Map.of("username", username, "mfaSecretBase32", secret);
     }
 

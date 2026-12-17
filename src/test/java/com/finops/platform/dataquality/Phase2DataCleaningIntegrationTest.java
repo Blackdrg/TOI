@@ -27,7 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@org.springframework.context.annotation.Import(com.finops.platform.TestUserBootstrap.class)
+@org.springframework.context.annotation.Import({com.finops.platform.TestUserBootstrap.class, com.finops.platform.TestMfaHelper.class})
 class Phase2DataCleaningIntegrationTest {
 
     @Autowired
@@ -46,7 +46,7 @@ class Phase2DataCleaningIntegrationTest {
     private com.finops.platform.security.UserManagementService userManagementService;
 
     @Autowired
-    private com.finops.platform.security.TotpMfaService mfaService;
+    private com.finops.platform.TestMfaHelper testMfaHelper;
 
     @Autowired
     private RawIngestFileRepository rawFileRepository;
@@ -129,8 +129,7 @@ class Phase2DataCleaningIntegrationTest {
         assertThat(conflicts.size()).isGreaterThanOrEqualTo(2);
         String lastConflictId = conflicts.get(conflicts.size() - 1).get("conflictId").asText();
 
-        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
-        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         mockMvc.perform(post("/api/v1/data-quality/conflicts/" + lastConflictId + "/resolve")
                         .with(httpBasic("ops_checker", "change-me-checker"))
                         .header("X-MFA-Code", checkerCode)

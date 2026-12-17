@@ -16,7 +16,7 @@ public enum OrderState {
     private static final Map<OrderState, Set<OrderState>> TRANSITIONS = Map.of(
             NEW, EnumSet.of(PENDING_NEW, REJECTED),
             PENDING_NEW, EnumSet.of(OPEN, REJECTED, CANCELLED),
-            OPEN, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELLED),
+            OPEN, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELLED, REJECTED),
             PARTIALLY_FILLED, EnumSet.of(PARTIALLY_FILLED, FILLED, CANCELLED),
             FILLED, EnumSet.noneOf(OrderState.class),
             CANCELLED, EnumSet.noneOf(OrderState.class),

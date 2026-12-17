@@ -61,6 +61,10 @@ public class ExecutionSafetyState {
         return marketDataHealthy;
     }
 
+    public String getUpdatedBy() {
+        return updatedBy;
+    }
+
     public void setMarketDataHealthy(boolean marketDataHealthy, String actor) {
         this.marketDataHealthy = marketDataHealthy;
         this.updatedBy = actor;

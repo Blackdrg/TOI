@@ -98,6 +98,13 @@ public class ApprovalRequest {
         return status;
     }
 
+    public void markConsumed() {
+        if (this.status != ApprovalStatus.APPROVED) {
+            throw new IllegalStateException("Only APPROVED requests can be consumed");
+        }
+        this.status = ApprovalStatus.CONSUMED;
+    }
+
     public String getDecisionReason() {
         return decisionReason;
     }

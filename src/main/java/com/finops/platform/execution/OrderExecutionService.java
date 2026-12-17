@@ -3,14 +3,22 @@ package com.finops.platform.execution;
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
 import com.finops.platform.common.DecimalRules;
+import com.finops.platform.ledger.LedgerReplayService;
+import com.finops.platform.ledger.PositionView;
 import com.finops.platform.ledger.Side;
+import com.finops.platform.ledger.Trade;
 import com.finops.platform.ledger.TradeIngestionService;
+import com.finops.platform.ledger.TradeRepository;
+import com.finops.platform.referencedata.AccountRepository;
 import com.finops.platform.risk.RiskManagementService;
 import com.finops.platform.security.TenantAccessService;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +37,10 @@ public class OrderExecutionService {
     private final AuditLogService auditLogService;
     private final TenantAccessService tenantAccessService;
     private final RiskManagementService riskManagementService;
+    private final LedgerReplayService ledgerReplayService;
+    private final TradeRepository tradeRepository;
+    private final AccountRepository accountRepository;
+    private final ConcurrentHashMap<String, Object> accountLocks = new ConcurrentHashMap<>();
 
     public OrderExecutionService(
             ExecutionOrderRepository orderRepository,
@@ -38,7 +50,10 @@ public class OrderExecutionService {
             TradeIngestionService tradeIngestionService,
             AuditLogService auditLogService,
             TenantAccessService tenantAccessService,
-            RiskManagementService riskManagementService) {
+            RiskManagementService riskManagementService,
+            LedgerReplayService ledgerReplayService,
+            TradeRepository tradeRepository,
+            AccountRepository accountRepository) {
         this.orderRepository = orderRepository;
         this.fillRepository = fillRepository;
         this.preTradeControls = preTradeControls;
@@ -47,11 +62,22 @@ public class OrderExecutionService {
         this.auditLogService = auditLogService;
         this.tenantAccessService = tenantAccessService;
         this.riskManagementService = riskManagementService;
+        this.ledgerReplayService = ledgerReplayService;
+        this.tradeRepository = tradeRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
     public ExecutionOrder submitOrder(SubmitOrderCommand cmd, String actor) {
         tenantAccessService.assertCanAccessAccount(actor, cmd.accountId());
+        Object lock = accountLocks.computeIfAbsent(cmd.accountId(), k -> new Object());
+        synchronized (lock) {
+            accountRepository.findByIdForUpdate(cmd.accountId());
+            return submitOrderLocked(cmd, actor);
+        }
+    }
+
+    private ExecutionOrder submitOrderLocked(SubmitOrderCommand cmd, String actor) {
         BigDecimal qty = DecimalRules.scaleQuantity(DecimalRules.requirePositive(cmd.quantity(), "quantity"), "quantity");
         BigDecimal limitPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.limitPrice(), "limitPrice"), "limitPrice");
         BigDecimal decisionPx = DecimalRules.scalePrice(DecimalRules.requirePositive(cmd.decisionPrice(), "decisionPrice"), "decisionPrice");
@@ -82,12 +108,13 @@ public class OrderExecutionService {
             return orderRepository.save(order);
         }
 
-        if (riskManagementService.isVarBreachBlocking(cmd.accountId(), now)
-                && !isRiskReducing(cmd.side(), qty, cmd.currentPositionQty())) {
-            String reason = "VAR_BREACH_RISK_INCREASING_BLOCKED";
-            order.reject(reason);
-            auditLogService.record(actor, "ORDER_REJECTED", "EXECUTION_ORDER", order.getOrderId(), reason, now);
-            return orderRepository.save(order);
+        if (riskManagementService.isVarBreachBlocking(cmd.accountId(), now)) {
+            String blockReason = evaluateVarBreachBlockReason(cmd, qty, limitPx, now);
+            if (blockReason != null) {
+                order.reject(blockReason);
+                auditLogService.record(actor, "ORDER_REJECTED", "EXECUTION_ORDER", order.getOrderId(), blockReason, now);
+                return orderRepository.save(order);
+            }
         }
 
         order.transitionTo(OrderState.PENDING_NEW);
@@ -177,7 +204,7 @@ public class OrderExecutionService {
     @Transactional
     public int activateKillSwitchAndCancelOpenOrders(String actor, String reason) {
         tenantAccessService.requireUser(actor);
-        killSwitchService.activateKillSwitch();
+        killSwitchService.activateKillSwitch(actor);
         List<ExecutionOrder> openOrders = orderRepository.findByStateIn(
                 List.of(OrderState.PENDING_NEW, OrderState.OPEN, OrderState.PARTIALLY_FILLED));
         for (ExecutionOrder order : openOrders) {
@@ -187,6 +214,75 @@ public class OrderExecutionService {
         auditLogService.record(actor, "KILL_SWITCH_ACTIVATED", "EXECUTION", "GLOBAL",
                 reason + "|cancelled=" + openOrders.size(), Instant.now());
         return openOrders.size();
+    }
+
+    private String evaluateVarBreachBlockReason(
+            SubmitOrderCommand cmd, BigDecimal orderQty, BigDecimal limitPx, Instant now) {
+        Map<String, BigDecimal> qtyByInstrument = new HashMap<>();
+        Map<String, BigDecimal> priceByInstrument = new HashMap<>();
+
+        List<PositionView> positions = ledgerReplayService.replayAccountPositions(cmd.accountId(), now, now);
+        for (PositionView pos : positions) {
+            qtyByInstrument.put(pos.instrumentId(), pos.netQuantity());
+        }
+        if (!qtyByInstrument.containsKey(cmd.instrumentId()) && cmd.currentPositionQty() != null) {
+            qtyByInstrument.put(cmd.instrumentId(), cmd.currentPositionQty());
+        }
+
+        for (Trade t : tradeRepository.findForAccountBitemporalReplay(cmd.accountId(), now, now)) {
+            priceByInstrument.put(t.getInstrumentId(), t.getPrice());
+        }
+
+        List<ExecutionOrder> openOrders = orderRepository.findByAccountIdAndStateIn(
+                cmd.accountId(), List.of(OrderState.PENDING_NEW, OrderState.OPEN, OrderState.PARTIALLY_FILLED));
+        for (ExecutionOrder open : openOrders) {
+            BigDecimal remaining = open.getQuantity().subtract(open.getFilledQuantity());
+            if (remaining.signum() > 0) {
+                BigDecimal signed = open.getSide() == Side.BUY ? remaining : remaining.negate();
+                qtyByInstrument.merge(open.getInstrumentId(), signed, BigDecimal::add);
+                priceByInstrument.putIfAbsent(open.getInstrumentId(), open.getLimitPrice());
+            }
+        }
+
+        BigDecimal orderPrice = cmd.referencePrice() != null ? cmd.referencePrice() : limitPx;
+        priceByInstrument.put(cmd.instrumentId(), orderPrice);
+
+        BigDecimal currentInstQty = qtyByInstrument.getOrDefault(cmd.instrumentId(), BigDecimal.ZERO);
+        if (currentInstQty.signum() == 0) {
+            return "VAR_BREACH_RISK_INCREASING_BLOCKED";
+        }
+        BigDecimal signedOrder = cmd.side() == Side.BUY ? orderQty : orderQty.negate();
+        BigDecimal newInstQty = currentInstQty.add(signedOrder);
+        if (newInstQty.signum() != 0 && newInstQty.signum() != currentInstQty.signum()) {
+            return "VAR_BREACH_POSITION_FLIP_FORBIDDEN";
+        }
+        if (newInstQty.abs().compareTo(currentInstQty.abs()) >= 0) {
+            return "VAR_BREACH_RISK_INCREASING_BLOCKED";
+        }
+
+        BigDecimal grossBefore = BigDecimal.ZERO;
+        BigDecimal netBefore = BigDecimal.ZERO;
+        for (var e : qtyByInstrument.entrySet()) {
+            BigDecimal px = priceByInstrument.getOrDefault(e.getKey(), BigDecimal.ONE);
+            BigDecimal mv = e.getValue().multiply(px);
+            grossBefore = grossBefore.add(mv.abs());
+            netBefore = netBefore.add(mv);
+        }
+
+        qtyByInstrument.put(cmd.instrumentId(), newInstQty);
+        BigDecimal grossAfter = BigDecimal.ZERO;
+        BigDecimal netAfter = BigDecimal.ZERO;
+        for (var e : qtyByInstrument.entrySet()) {
+            BigDecimal px = priceByInstrument.getOrDefault(e.getKey(), BigDecimal.ONE);
+            BigDecimal mv = e.getValue().multiply(px);
+            grossAfter = grossAfter.add(mv.abs());
+            netAfter = netAfter.add(mv);
+        }
+
+        if (grossAfter.compareTo(grossBefore) >= 0 || netAfter.abs().compareTo(netBefore.abs()) > 0) {
+            return "VAR_BREACH_PORTFOLIO_RISK_INCREASED";
+        }
+        return null;
     }
 
     public static boolean isRiskReducing(Side side, BigDecimal orderQty, BigDecimal currentPositionQty) {

@@ -2,7 +2,11 @@ package com.finops.platform.security;
 
 import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.common.BitemporalTimestamp;
+import com.finops.platform.workflow.ApprovalRequest;
+import com.finops.platform.workflow.ApprovalRequestRepository;
+import com.finops.platform.workflow.ApprovalStatus;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -16,18 +20,21 @@ public class UserManagementService {
     private final TotpMfaService mfaService;
     private final AesGcmEncryptionService encryptionService;
     private final AuditLogService auditLogService;
+    private final ApprovalRequestRepository approvalRequestRepository;
 
     public UserManagementService(
             PlatformUserRepository userRepository,
             PasswordEncoder passwordEncoder,
             TotpMfaService mfaService,
             AesGcmEncryptionService encryptionService,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            ApprovalRequestRepository approvalRequestRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.mfaService = mfaService;
         this.encryptionService = encryptionService;
         this.auditLogService = auditLogService;
+        this.approvalRequestRepository = approvalRequestRepository;
     }
 
     @Transactional
@@ -50,8 +57,29 @@ public class UserManagementService {
 
     @Transactional
     public String enrollMfa(String username, String actor) {
+        return enrollMfa(username, actor, null);
+    }
+
+    @Transactional
+    public String enrollMfa(String username, String actor, Integer currentMfaCode) {
         PlatformUser user = userRepository.findById(username)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown user: " + username));
+        if (user.isMfaEnabled()) {
+            boolean validCurrentCode = currentMfaCode != null && verifyMfa(username, currentMfaCode);
+            if (!validCurrentCode) {
+                Optional<ApprovalRequest> approvedReset = approvalRequestRepository
+                        .findByStatusOrderByTimestampRecordedTimeAsc(ApprovalStatus.APPROVED)
+                        .stream()
+                        .filter(r -> "MFA_RESET".equals(r.getRequestType()) && username.equals(r.getEntityId()))
+                        .findFirst();
+                if (approvedReset.isEmpty()) {
+                    throw new AccessDeniedException(
+                            "MFA re-enrollment blocked: current X-MFA-Code or approved MFA_RESET required for " + username);
+                }
+                approvedReset.get().markConsumed();
+                approvalRequestRepository.save(approvedReset.get());
+            }
+        }
         String secret = mfaService.generateSecretBase32();
         String encrypted = encryptionService.encrypt(secret);
         user.configureMfa(encrypted);

@@ -95,11 +95,11 @@ public class ExecutionController {
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public Map<String, Object> activateKillSwitch(
             @RequestBody Map<String, String> body,
-            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
-        userManagementService.assertMfaVerifiedIfEnabled(principal.getName(), mfaCode);
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
         String reason = body.getOrDefault("reason", "Manual kill switch");
-        int cancelled = executionService.activateKillSwitchAndCancelOpenOrders(principal.getName(), reason);
+        int cancelled = executionService.activateKillSwitchAndCancelOpenOrders(actor, reason);
         return Map.of("killSwitchActive", true, "cancelledOrders", cancelled);
     }
 
@@ -111,7 +111,7 @@ public class ExecutionController {
         String actor = principal != null ? principal.getName() : null;
         tenantAccessService.requireUser(actor);
         userManagementService.assertMfaVerified(actor, mfaCode);
-        killSwitchService.resetKillSwitch();
+        killSwitchService.resetKillSwitch(actor);
         return killSwitchService.status();
     }
 

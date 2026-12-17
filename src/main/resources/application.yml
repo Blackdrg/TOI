@@ -51,8 +51,9 @@ finops:
         decimal-places: 2
         rounding-mode: HALF_EVEN
     calendars:
-      # Source: NYSE / ICE Official 2027 Holiday Schedule (nyse.com / theice.com) & SEC Rule 15c6-1 (T+1).
-      US_EQUITY:
+      # Trading Calendar - US: NYSE / Nasdaq Official Holiday Schedule (https://www.nyse.com/markets/hours-calendars).
+      # Markets are OPEN on Columbus Day and Veterans Day.
+      US_TRADING:
         time-zone: America/New_York
         weekend-days: [SATURDAY, SUNDAY]
         verified-years: [2026, 2027]
@@ -77,8 +78,39 @@ finops:
           - 2027-09-06
           - 2027-11-25
           - 2027-12-24
-      # Source: NSE India (nseindia.com) / SEBI (T+1). 2027 official trading holiday circular UNPUBLISHED; 2027 settlement refused.
-      IN_EQUITY:
+      # Settlement Calendar - US: Federal Reserve / Fedwire & DTCC (https://www.federalreserve.gov/aboutthefed/k8.htm).
+      # Includes NYSE holidays PLUS US bank settlement holidays Columbus Day (Oct) and Veterans Day (Nov 11).
+      US_SETTLEMENT:
+        time-zone: America/New_York
+        weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
+        holidays:
+          - 2026-01-01
+          - 2026-01-19
+          - 2026-02-16
+          - 2026-04-03
+          - 2026-05-25
+          - 2026-06-19
+          - 2026-07-03
+          - 2026-09-07
+          - 2026-10-12
+          - 2026-11-11
+          - 2026-11-26
+          - 2026-12-25
+          - 2027-01-01
+          - 2027-01-18
+          - 2027-02-15
+          - 2027-03-26
+          - 2027-05-31
+          - 2027-06-18
+          - 2027-07-05
+          - 2027-09-06
+          - 2027-10-11
+          - 2027-11-11
+          - 2027-11-25
+          - 2027-12-24
+      # Trading Calendar - IN: NSE India (https://www.nseindia.com/resources/exchange-communication-holidays). 2027 UNPUBLISHED.
+      IN_TRADING:
         time-zone: Asia/Kolkata
         weekend-days: [SATURDAY, SUNDAY]
         verified-years: [2026]
@@ -91,8 +123,22 @@ finops:
           - 2026-08-15
           - 2026-10-02
           - 2026-12-25
-      # Source: LSE / ICE & UK Gov Bank Holidays 2027 (gov.uk / ice.com), T+2.
-      UK_EQUITY:
+      # Settlement Calendar - IN: NSE Clearing / RBI (https://www.nseindia.com, https://www.rbi.org.in). 2027 UNPUBLISHED.
+      IN_SETTLEMENT:
+        time-zone: Asia/Kolkata
+        weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026]
+        holidays:
+          - 2026-01-26
+          - 2026-03-03
+          - 2026-03-26
+          - 2026-04-03
+          - 2026-05-01
+          - 2026-08-15
+          - 2026-10-02
+          - 2026-12-25
+      # Trading Calendar - UK: London Stock Exchange (https://www.londonstockexchange.com/equities-trading/business-days).
+      UK_TRADING:
         time-zone: Europe/London
         weekend-days: [SATURDAY, SUNDAY]
         verified-years: [2026, 2027]
@@ -113,8 +159,44 @@ finops:
           - 2027-08-30
           - 2027-12-27
           - 2027-12-28
-      # Source: Euronext Official 2027 Cash & Derivatives Holiday Calendar (euronext.com) & EU CSDR (T+2).
-      EU_EQUITY:
+      # Settlement Calendar - UK: CREST / CHAPS / UK Bank Holidays (https://www.gov.uk/bank-holidays).
+      UK_SETTLEMENT:
+        time-zone: Europe/London
+        weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
+        holidays:
+          - 2026-01-01
+          - 2026-04-03
+          - 2026-04-06
+          - 2026-05-04
+          - 2026-05-25
+          - 2026-08-31
+          - 2026-12-25
+          - 2026-12-28
+          - 2027-01-01
+          - 2027-03-26
+          - 2027-03-29
+          - 2027-05-03
+          - 2027-05-31
+          - 2027-08-30
+          - 2027-12-27
+          - 2027-12-28
+      # Trading Calendar - EU: Euronext Cash & Derivatives (https://www.euronext.com/en/trading-information/calendars).
+      EU_TRADING:
+        time-zone: Europe/Paris
+        weekend-days: [SATURDAY, SUNDAY]
+        verified-years: [2026, 2027]
+        holidays:
+          - 2026-01-01
+          - 2026-04-03
+          - 2026-04-06
+          - 2026-05-01
+          - 2026-12-25
+          - 2027-01-01
+          - 2027-03-26
+          - 2027-03-29
+      # Settlement Calendar - EU: ECB TARGET2 / T2 (https://www.ecb.europa.eu/paym/target/t2/profuse/closing/html/index.en.html).
+      EU_SETTLEMENT:
         time-zone: Europe/Paris
         weekend-days: [SATURDAY, SUNDAY]
         verified-years: [2026, 2027]
@@ -129,16 +211,20 @@ finops:
           - 2027-03-29
     settlement-cycles:
       US_CASH_EQUITY:
-        calendar-id: US_EQUITY
+        trading-calendar-id: US_TRADING
+        settlement-calendar-id: US_SETTLEMENT
         days: 1
       IN_CASH_EQUITY:
-        calendar-id: IN_EQUITY
+        trading-calendar-id: IN_TRADING
+        settlement-calendar-id: IN_SETTLEMENT
         days: 1
       UK_CASH_EQUITY:
-        calendar-id: UK_EQUITY
+        trading-calendar-id: UK_TRADING
+        settlement-calendar-id: UK_SETTLEMENT
         days: 2
       EU_CASH_EQUITY:
-        calendar-id: EU_EQUITY
+        trading-calendar-id: EU_TRADING
+        settlement-calendar-id: EU_SETTLEMENT
         days: 2
   reconciliation:
     escalation-interval-ms: 300000

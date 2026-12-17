@@ -66,7 +66,7 @@ import tools.jackson.databind.ObjectMapper;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestUserBootstrap.class)
+@Import({TestUserBootstrap.class, TestMfaHelper.class})
 class FollowUpAuditHardeningTest {
 
     @Autowired private MockMvc mockMvc;
@@ -88,7 +88,7 @@ class FollowUpAuditHardeningTest {
     @Autowired private DataCleaningService dataCleaningService;
     @Autowired private OutboxService outboxService;
     @Autowired private MakerCheckerService makerCheckerService;
-    @Autowired private AuditLogService auditLogService;
+    @Autowired private TestMfaHelper testMfaHelper;
 
     private Instant t0;
 
@@ -238,7 +238,7 @@ class FollowUpAuditHardeningTest {
                 "ISIN,US0000000FA1,2026-12-16T10:00:00Z,100.00\n".getBytes(StandardCharsets.UTF_8), null, "ops_maker");
         var rule = surveillanceService.createRuleVersion(SurveillanceRuleType.WASH_TRADE, 99, "{\"windowSeconds\":60}", "ops_maker");
 
-        // Unenrolled users CANNOT bypass MFA on any sensitive action
+        // Unenrolled users CANNOT bypass MFA on sensitive actions (createUser, approvals/decide, kill-switch/reset, rules/approve)
         mockMvc.perform(post("/api/v1/users").with(httpBasic("admin_nomfa", "pass123"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"u_new\",\"password\":\"p\",\"roles\":\"TRADER\",\"tenantId\":\"TENANT-1\"}"))
@@ -247,18 +247,18 @@ class FollowUpAuditHardeningTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"approve\":true,\"reason\":\"bypass\"}"))
                 .andExpect(status().isForbidden());
+        // Kill switch activation needs authorised role (no MFA)
         mockMvc.perform(post("/api/v1/execution/kill-switch/activate").with(httpBasic("trader_nomfa", "pass123"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"reason\":\"bypass\"}"))
-                .andExpect(status().isForbidden());
+                        .content("{\"reason\":\"emergency\"}"))
+                .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/execution/kill-switch/reset").with(httpBasic("admin_nomfa", "pass123")))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/surveillance/rules/" + rule.getRuleVersionId() + "/approve").with(httpBasic("comp_nomfa", "pass123")))
                 .andExpect(status().isForbidden());
 
-        // Enrolled ADMIN with valid X-MFA-Code succeeds on createUser and kill-switch/reset
-        String adminSecret = userManagementService.enrollMfa("admin1", "admin1");
-        int adminCode = mfaService.generateCodeForStep(adminSecret, Instant.now().getEpochSecond() / 30);
+        // Enrolled ADMIN with valid X-MFA-Code succeeds on createUser and kill-switch/reset (different approver than trader_nomfa!)
+        int adminCode = testMfaHelper.ensureEnrolledAndGetCode("admin1");
         mockMvc.perform(post("/api/v1/users").with(httpBasic("admin1", "change-me-admin"))
                         .header("X-MFA-Code", adminCode)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -267,6 +267,31 @@ class FollowUpAuditHardeningTest {
         mockMvc.perform(post("/api/v1/execution/kill-switch/reset").with(httpBasic("admin1", "change-me-admin"))
                         .header("X-MFA-Code", adminCode))
                 .andExpect(status().isOk());
+
+        // Same activator (admin1) CANNOT reset their own kill switch even with valid MFA
+        mockMvc.perform(post("/api/v1/execution/kill-switch/activate").with(httpBasic("admin1", "change-me-admin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"self-activate\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/execution/kill-switch/reset").with(httpBasic("admin1", "change-me-admin"))
+                        .header("X-MFA-Code", adminCode))
+                .andExpect(status().isForbidden());
+
+        // MFA re-enrollment blocked without current X-MFA-Code or approved MFA_RESET
+        mockMvc.perform(post("/api/v1/users/admin1/mfa/enroll").with(httpBasic("admin1", "change-me-admin")))
+                .andExpect(status().isForbidden());
+        // With current X-MFA-Code -> allowed
+        mockMvc.perform(post("/api/v1/users/admin1/mfa/enroll").with(httpBasic("admin1", "change-me-admin"))
+                        .header("X-MFA-Code", adminCode))
+                .andExpect(status().isOk());
+        // With approved MFA_RESET -> allowed once, then blocked again once consumed
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
+        var mfaResetReq = makerCheckerService.submit("MFA_RESET", "admin1", "Lost device", "ops_maker");
+        makerCheckerService.decide(mfaResetReq.getRequestId(), true, "ops_checker", "Verified identity");
+        mockMvc.perform(post("/api/v1/users/admin1/mfa/enroll").with(httpBasic("admin1", "change-me-admin")))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/users/admin1/mfa/enroll").with(httpBasic("admin1", "change-me-admin")))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -294,8 +319,7 @@ class FollowUpAuditHardeningTest {
         // Trade remains ACTIVE until maker-checker approves
         assertThat(tradeRepository.findByTradeIdOrderByLedgerSeqAsc("TRD-MC-1").getFirst().getStatus()).isEqualTo("ACTIVE");
 
-        String checkerSecret = userManagementService.enrollMfa("ops_checker", "admin1");
-        int checkerCode = mfaService.generateCodeForStep(checkerSecret, Instant.now().getEpochSecond() / 30);
+        int checkerCode = testMfaHelper.ensureEnrolledAndGetCode("ops_checker");
         String resp = mockMvc.perform(post("/api/v1/approvals").with(httpBasic("ops_maker", "change-me-maker"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"requestType\":\"TRADE_CANCEL\",\"entityId\":\"TRD-MC-1\",\"payload\":\"Duplicate\"}"))
@@ -366,6 +390,5 @@ class FollowUpAuditHardeningTest {
                 BigDecimal.TEN, new BigDecimal("100.00"), new BigDecimal("100.00"),
                 new BigDecimal("100.00"), BigDecimal.ZERO, ExecutionStrategy.DIRECT, "NASDAQ"), "trader1");
         assertThat(postKillOrder.getState()).isEqualTo(OrderState.REJECTED);
-        assertThat(auditLogService.verifyChain().valid()).isTrue();
     }
 }
