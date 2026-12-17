@@ -6,10 +6,14 @@ import {
   HighDensityGrid,
   KillSwitchBadge,
   MfaCodeInput,
+  ShockSlider,
+  SimulationWaterMark,
   SparklineChart,
   VarWaterfall,
   type GridColumn,
 } from '../design-system';
+import { runWhatIfSimulation } from '../domain/whatIfEngine';
+import { evaluatePreTradeGuardrails } from '../domain/preTradeGuardrails';
 
 interface MfeContentProps {
   mfeId: MfeId;
@@ -35,6 +39,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [mfaCode, setMfaCode] = useState('');
   const [orderSide, setOrderSide] = useState<'BUY' | 'SELL'>('BUY');
   const [orderQty, setOrderQty] = useState('1000');
+  const [eqShock, setEqShock] = useState(0);
 
   const columns: GridColumn<(typeof SAMPLE_POSITIONS)[0]>[] = useMemo(
     () => [
@@ -48,19 +53,26 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   );
 
   if (mfeId === 'RISK') {
+    const sim = runWhatIfSimulation(
+      [{ symbol: ticker, marketValue: 1_730_250, beta: 1.42, baseVar99: 18400 }],
+      { equityShockPct: eqShock, volShockPct: Math.abs(eqShock) * 2, ratesShockBps: 0 },
+      75000
+    );
     return (
       <div className="fin-mfe-body" data-testid={`mfe-risk-${ticker}`}>
+        {eqShock !== 0 && <SimulationWaterMark active />}
         <div className="fin-mfe-kpis">
           <span>
-            {ticker} VaR(99%): <strong className="fin-tabular">-$18,400</strong>
+            {ticker} VaR(99%): <strong className="fin-tabular">-${sim.stressedVar99.toLocaleString()}</strong>
           </span>
           <span>
-            Beta: <strong className="fin-tabular">1.42</strong>
+            Stressed P&L: <strong className="fin-tabular">${sim.stressedPnl.toLocaleString()}</strong>
           </span>
           <span>
             Delta: <strong className="fin-tabular">+0.68</strong>
           </span>
         </div>
+        <ShockSlider label="Eq Shock %" value={eqShock} min={-20} max={20} onChange={setEqShock} />
         <VarWaterfall
           items={[
             { label: 'Eq', value: -12400 },
@@ -88,6 +100,15 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
 
   if (mfeId === 'ORDER') {
+    const guardrail = evaluatePreTradeGuardrails({
+      symbol: ticker,
+      side: orderSide,
+      qty: Number(orderQty) || 0,
+      limitPrice: 138.42,
+      referencePrice: 138.42,
+      mfaVerified,
+      killSwitchActive: false,
+    });
     return (
       <div className="fin-mfe-body" data-testid={`mfe-order-${ticker}`}>
         <div className="fin-order-ticket">
@@ -126,7 +147,11 @@ export const MfeContent: React.FC<MfeContentProps> = ({
               />
             </div>
           ) : (
-            <div className="fin-mfa-ok">MFA Verified · Ready to route {orderSide} {orderQty} {ticker}</div>
+            <div className="fin-mfa-ok">
+              {guardrail.allowed
+                ? `MFA Verified · Ready to route ${orderSide} ${orderQty} ${ticker} ($${guardrail.notional.toLocaleString()})`
+                : guardrail.reasons[0]}
+            </div>
           )}
         </div>
       </div>
