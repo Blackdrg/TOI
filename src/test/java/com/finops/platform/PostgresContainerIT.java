@@ -58,9 +58,16 @@ class PostgresContainerIT {
     @Autowired private InstrumentRepository instrumentRepository;
     @Autowired private AccountRepository accountRepository;
     @Autowired private CounterpartyRepository counterpartyRepository;
+    @Autowired private com.finops.platform.security.PlatformUserRepository userRepository;
+    @Autowired private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Test
-    void flywayV1ThroughV13MigrateAndAuditChainVerifiesOnRealPostgres17() {
+    void flywayV1ThroughV15MigrateAndAuditChainVerifiesOnRealPostgres17() {
+        Integer v15Tables = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('workspace_layouts', 'user_command_history')",
+                Integer.class);
+        assertThat(v15Tables).isEqualTo(2);
         auditLogService.record("pg-smoke", "SMOKE_TEST", "SYSTEM", "1", "ok", Instant.now());
         var result = auditLogService.verifyChain();
         assertThat(result.valid()).isTrue();
@@ -70,6 +77,14 @@ class PostgresContainerIT {
     void sustainsConcurrentOrdersAndBitemporalReplayOnRealPostgres17() throws InterruptedException {
         Instant t0 = Instant.parse("2026-12-17T10:00:00Z");
         BitemporalTimestamp bt = new BitemporalTimestamp(t0, t0);
+        if (!userRepository.existsById("trader1")) {
+            userRepository.save(new com.finops.platform.security.PlatformUser(
+                    "trader1", passwordEncoder.encode("change-me-trader"), "TRADER", "TENANT-1", true, bt));
+        }
+        if (!userRepository.existsById("admin1")) {
+            userRepository.save(new com.finops.platform.security.PlatformUser(
+                    "admin1", passwordEncoder.encode("change-me-admin"), "ADMIN", "ALL", true, bt));
+        }
         instrumentRepository.save(new Instrument("INST-PG", "PG", "US0000000PG1", "CASH_EQUITY", "USD", "US_CASH_EQUITY", bt));
         accountRepository.save(new Account("ACC-PG", "Postgres Book", "USD", "TENANT-1", bt));
         counterpartyRepository.save(new Counterparty("CP-PG", "Broker PG", "5493001KJTIIGC8Y1RPG", bt));
@@ -99,6 +114,7 @@ class PostgresContainerIT {
                                 BigDecimal.TEN, new BigDecimal("100"), t0.plusSeconds(i), "OMS", null), "trader1");
                     }
                 } catch (Exception e) {
+                    e.printStackTrace();
                     failures.incrementAndGet();
                 } finally {
                     latch.countDown();

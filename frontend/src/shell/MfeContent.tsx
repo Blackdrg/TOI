@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { MfeId } from './mfeRegistry';
+import { App as LegacyApp } from '../App';
 import {
   BreachBanner,
   DepthBar,
@@ -173,6 +174,24 @@ export const MfeContent: React.FC<MfeContentProps> = ({
       <div className="fin-mfe-body" data-testid={`mfe-audit-${ticker}`}>
         <KillSwitchBadge active={false} />
         <BreachBanner metric="Desk VaR" value="$18,400" limit="$50,000" />
+      </div>
+    );
+  }
+
+  if (
+    mfeId === 'OVERVIEW' ||
+    mfeId === 'LEDGER' ||
+    mfeId === 'DATAQUALITY' ||
+    mfeId === 'RECONCILIATION' ||
+    mfeId === 'RISK_OPS' ||
+    mfeId === 'SURVEILLANCE' ||
+    mfeId === 'EXECUTION' ||
+    mfeId === 'APPROVALS' ||
+    mfeId === 'NOTEBOOK'
+  ) {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-${mfeId.toLowerCase()}`}>
+        <LegacyApp />
       </div>
     );
   }

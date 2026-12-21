@@ -41,7 +41,11 @@ class ContainerIntegrationIT {
 
     @Container
     static final ClickHouseContainer CLICKHOUSE = new ClickHouseContainer(
-            DockerImageName.parse("clickhouse/clickhouse-server:24.8-alpine"));
+            DockerImageName.parse("clickhouse/clickhouse-server:24.8-alpine"))
+            .withUsername("finops_ch")
+            .withPassword("ch_secret_123")
+            .withEnv("CLICKHOUSE_USER", "finops_ch")
+            .withEnv("CLICKHOUSE_PASSWORD", "ch_secret_123");
 
     @Container
     static final GenericContainer<?> SFTP = new GenericContainer<>(
@@ -80,23 +84,30 @@ class ContainerIntegrationIT {
     @Test
     void clickHouseContainerStoresAndQueriesMarketTicks() throws Exception {
         String httpUrl = "http://" + CLICKHOUSE.getHost() + ":" + CLICKHOUSE.getMappedPort(8123);
+        String chUser = CLICKHOUSE.getUsername();
+        String chPass = CLICKHOUSE.getPassword();
         HttpClient http = HttpClient.newHttpClient();
         http.send(HttpRequest.newBuilder(URI.create(httpUrl + "/?query=" +
                         java.net.URLEncoder.encode(
-                                "CREATE TABLE IF NOT EXISTS market_ticks (instrument_id String, source String, price Decimal64(8), event_time DateTime64(3)) ENGINE = MergeTree() ORDER BY (instrument_id, event_time)",
+                                "CREATE TABLE IF NOT EXISTS market_ticks (instrument_id String, source String, price Decimal64(8), event_time DateTime64(3, 'UTC')) ENGINE = MergeTree() ORDER BY (instrument_id, event_time)",
                                 StandardCharsets.UTF_8)))
+                .header("X-ClickHouse-User", chUser)
+                .header("X-ClickHouse-Key", chPass)
                 .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString());
 
-        ClickHouseTickStore store = new ClickHouseTickStore(true, httpUrl);
+        Instant expectedTime = Instant.parse("2026-12-21T07:18:41.344Z");
+        ClickHouseTickStore store = new ClickHouseTickStore(true, httpUrl, chUser, chPass);
         int written = store.writeTicks(List.of(
-                new ClickHouseTickStore.TickRow("INST-AAPL", "PRIMARY_EXCHANGE", new BigDecimal("195.25"), Instant.now())));
+                new ClickHouseTickStore.TickRow("INST-AAPL", "PRIMARY_EXCHANGE", new BigDecimal("195.25"), expectedTime)));
         assertThat(written).isEqualTo(1);
 
         var resp = http.send(HttpRequest.newBuilder(URI.create(httpUrl + "/?query=" +
-                        java.net.URLEncoder.encode("SELECT count() FROM market_ticks WHERE instrument_id='INST-AAPL'", StandardCharsets.UTF_8)))
+                        java.net.URLEncoder.encode("SELECT toUnixTimestamp64Milli(event_time) FROM market_ticks WHERE instrument_id='INST-AAPL'", StandardCharsets.UTF_8)))
+                .header("X-ClickHouse-User", chUser)
+                .header("X-ClickHouse-Key", chPass)
                 .GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(resp.statusCode()).isEqualTo(200);
-        assertThat(resp.body().trim()).isEqualTo("1");
+        assertThat(resp.body().trim()).isEqualTo(String.valueOf(expectedTime.toEpochMilli()));
     }
 
     @Test

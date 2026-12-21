@@ -16,3 +16,5 @@ Never commit real secrets or API keys to this repository. Copy `.env.example` to
 | `FINOPS_SFTP_USER` | SFTP username | SFTP connector enabled |
 | `FINOPS_SFTP_PASSWORD` | SFTP password (if not using SSH key) | SFTP password auth |
 | `FINOPS_SFTP_PRIVATE_KEY_PATH` | Path to SSH private key for SFTP | SFTP key auth |
+
+- `FINOPS_CLICKHOUSE_USER` / `FINOPS_CLICKHOUSE_PASSWORD`: ClickHouse HTTP authentication credentials for `ClickHouseTickStore` (`X-ClickHouse-User` / `X-ClickHouse-Key`).

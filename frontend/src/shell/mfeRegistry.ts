@@ -1,4 +1,20 @@
-export type MfeId = 'RISK' | 'PORT' | 'ORDER' | 'BOOK' | 'AUDIT' | 'LEGACY';
+export type MfeId =
+  | 'RISK'
+  | 'PORT'
+  | 'ORDER'
+  | 'BOOK'
+  | 'AUDIT'
+  | 'LEGACY'
+  | 'QUANT'
+  | 'OVERVIEW'
+  | 'LEDGER'
+  | 'DATAQUALITY'
+  | 'RECONCILIATION'
+  | 'RISK_OPS'
+  | 'SURVEILLANCE'
+  | 'EXECUTION'
+  | 'APPROVALS'
+  | 'NOTEBOOK';
 
 export interface MfeDescriptor {
   id: MfeId;
@@ -58,7 +74,86 @@ export const MFE_REGISTRY: MfeDescriptor[] = [
     category: 'Legacy',
     shortcut: 'Alt+6',
     description: 'Isolated iframe/webview host for legacy Stage 0 screens.',
-    sandboxed: true,
+  },
+  {
+    id: 'QUANT',
+    mnemonic: 'QUANT',
+    title: 'Quant & Volatility Lab',
+    category: 'Analytics',
+    shortcut: 'Alt+7',
+    description: 'Full suite of statistical, 3D IV surface, regime, and microstructure charts.',
+  },
+  {
+    id: 'OVERVIEW',
+    mnemonic: 'OVW',
+    title: 'Operations Overview',
+    category: 'Compliance',
+    shortcut: 'Alt+8',
+    description: 'Audit chain verification and execution kill-switch overview.',
+  },
+  {
+    id: 'LEDGER',
+    mnemonic: 'LDG',
+    title: 'Bitemporal Ledger',
+    category: 'Analytics',
+    shortcut: 'Alt+9',
+    description: 'Positions, FIFO cost basis, P&L, and CSV export.',
+  },
+  {
+    id: 'DATAQUALITY',
+    mnemonic: 'DQ',
+    title: 'Data Quality & Conflicts',
+    category: 'Compliance',
+    shortcut: 'Shift+Alt+0',
+    description: 'Data conflict review queue and symbol/outlier resolution.',
+  },
+  {
+    id: 'RECONCILIATION',
+    mnemonic: 'RECON',
+    title: 'Reconciliation Exceptions',
+    category: 'Compliance',
+    shortcut: 'Shift+Alt+1',
+    description: 'Trade, cash, and position reconciliation exception queue.',
+  },
+  {
+    id: 'RISK_OPS',
+    mnemonic: 'RISKOPS',
+    title: 'Risk Stress & VaR',
+    category: 'Analytics',
+    shortcut: 'Shift+Alt+2',
+    description: 'Standard stress suite and 99% VaR simulation.',
+  },
+  {
+    id: 'SURVEILLANCE',
+    mnemonic: 'SURV',
+    title: 'Market Surveillance',
+    category: 'Compliance',
+    shortcut: 'Shift+Alt+3',
+    description: 'Abuse detection alerts and regulatory reporting.',
+  },
+  {
+    id: 'EXECUTION',
+    mnemonic: 'EXEC',
+    title: 'Execution & Kill Switch',
+    category: 'Execution',
+    shortcut: 'Shift+Alt+4',
+    description: 'Order entry, pre-trade checks, and kill-switch control.',
+  },
+  {
+    id: 'APPROVALS',
+    mnemonic: 'APPR',
+    title: 'Maker-Checker Approvals',
+    category: 'Compliance',
+    shortcut: 'Shift+Alt+5',
+    description: 'Pending approval requests and dual-control sign-off.',
+  },
+  {
+    id: 'NOTEBOOK',
+    mnemonic: 'NB',
+    title: 'Quant Notebook',
+    category: 'Analytics',
+    shortcut: 'Shift+Alt+6',
+    description: 'Interactive Black-Scholes and Almgren-Chriss research cells.',
   },
 ];
 

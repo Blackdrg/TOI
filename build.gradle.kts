@@ -87,8 +87,17 @@ tasks.register<Test>("postgresTest") {
 }
 
 tasks.register<Test>("containerTest") {
+    description = "Runs container-backed integration tests (*IT)."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
     useJUnitPlatform {
+        excludeTags = mutableSetOf()
         includeTags("postgres", "containers")
+    }
+    include("**/*IT.class")
+    filter {
+        isFailOnNoMatchingTests = true
     }
     testLogging {
         events("passed", "skipped", "failed")
