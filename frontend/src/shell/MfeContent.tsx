@@ -84,6 +84,26 @@ export const MfeContent: React.FC<MfeContentProps> = ({
           </span>
         </div>
         <ShockSlider label="Eq Shock %" value={eqShock} min={-20} max={20} onChange={setEqShock} />
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.runWhatIf({
+              symbol: ticker,
+              marketValue: 1_730_250,
+              beta: 1.42,
+              baseVar99: 18400,
+              equityShockPct: eqShock,
+              volShockPct: Math.abs(eqShock) * 2,
+              maxVar99Limit: 75000,
+            });
+            setLiveStatus(`LIVE WHAT-IF: VaR99=$${res.stressedVar99} P&L=$${res.stressedPnl} (${res.breached ? 'BREACH' : 'OK'})`);
+          }}
+        >
+          Run Live What-If
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
         <VarWaterfall
           items={[
             { label: 'Eq', value: -12400 },

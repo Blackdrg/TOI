@@ -18,3 +18,4 @@ Never commit real secrets or API keys to this repository. Copy `.env.example` to
 | `FINOPS_SFTP_PRIVATE_KEY_PATH` | Path to SSH private key for SFTP | SFTP key auth |
 
 - `FINOPS_CLICKHOUSE_USER` / `FINOPS_CLICKHOUSE_PASSWORD`: ClickHouse HTTP authentication credentials for `ClickHouseTickStore` (`X-ClickHouse-User` / `X-ClickHouse-Key`).
+- `FINOPS_MARKET_FEED_API_KEY` / `FINOPS_NEWS_FEED_API_KEY`: External third-party market, fundamental, and news wire feed credentials.
