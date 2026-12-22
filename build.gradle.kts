@@ -21,7 +21,7 @@ repositories {
 configurations.all {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.apache.tomcat.embed") {
-            useVersion("11.0.28")
+            useVersion("11.0.29")
         }
     }
 }
