@@ -39,13 +39,15 @@ class ContainerIntegrationIT {
     static final KafkaContainer KAFKA = new KafkaContainer(
             DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
 
+    private static final String CH_TEST_PASS = "ch-" + UUID.randomUUID();
+
     @Container
     static final ClickHouseContainer CLICKHOUSE = new ClickHouseContainer(
             DockerImageName.parse("clickhouse/clickhouse-server:24.8-alpine"))
             .withUsername("finops_ch")
-            .withPassword("ch_secret_123")
+            .withPassword(CH_TEST_PASS)
             .withEnv("CLICKHOUSE_USER", "finops_ch")
-            .withEnv("CLICKHOUSE_PASSWORD", "ch_secret_123");
+            .withEnv("CLICKHOUSE_PASSWORD", CH_TEST_PASS);
 
     @Container
     static final GenericContainer<?> SFTP = new GenericContainer<>(

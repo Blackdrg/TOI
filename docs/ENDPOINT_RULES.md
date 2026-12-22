@@ -52,8 +52,6 @@
 | `GET` | `/api/v1/surveillance/metrics` | `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `GET` | `/api/v1/surveillance/reports` | `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/trades` | `TRADER`, `OPS_MAKER`, `ADMIN` | Yes | No |
-| `POST` | `/api/v1/trades/{tradeId}/cancel` | `DISABLED (always 403 — use Maker-Checker /approvals)` | Yes | Yes |
-| `POST` | `/api/v1/trades/{tradeId}/amend` | `DISABLED (always 403 — use Maker-Checker /approvals)` | Yes | Yes |
 | `GET` | `/api/v1/trades/{tradeId}` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes | No |
 | `GET` | `/api/v1/trades/pnl` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes | No |
 | `GET` | `/api/v1/positions/replay` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes | No |
