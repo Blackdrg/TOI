@@ -18,6 +18,14 @@ repositories {
     mavenCentral()
 }
 
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.apache.tomcat.embed") {
+            useVersion("11.0.28")
+        }
+    }
+}
+
 dependencies {
     // Core Spring Boot
     implementation("org.springframework.boot:spring-boot-starter-web")
