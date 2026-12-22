@@ -395,6 +395,8 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                     ticker={activeTab.contextTicker}
                     mfaVerified={state.mfaVerified}
                     onVerifyMfa={() => setState((p) => ({ ...p, mfaVerified: true }))}
+                    username={authUser.username}
+                    password={authUser.password}
                   />
                 </PanelFrame>
               </div>

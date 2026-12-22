@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { FinOpsApiClient } from '../api/client';
 import type { MfeId } from './mfeRegistry';
 import { App as LegacyApp } from '../App';
 import {
@@ -21,6 +22,8 @@ interface MfeContentProps {
   ticker: string;
   mfaVerified: boolean;
   onVerifyMfa: (code: string) => void;
+  username?: string;
+  password?: string;
 }
 
 const SAMPLE_POSITIONS = [
@@ -36,11 +39,15 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   ticker,
   mfaVerified,
   onVerifyMfa,
+  username,
+  password,
 }) => {
   const [mfaCode, setMfaCode] = useState('');
   const [orderSide, setOrderSide] = useState<'BUY' | 'SELL'>('BUY');
   const [orderQty, setOrderQty] = useState('1000');
   const [eqShock, setEqShock] = useState(0);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
   const columns: GridColumn<(typeof SAMPLE_POSITIONS)[0]>[] = useMemo(
     () => [
@@ -212,10 +219,18 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     return (
       <div className="fin-mfe-body" data-testid="mfe-rebal">
         <h4>Portfolio Rebalance &amp; Optimizer ({ticker})</h4>
-        <div className="fin-mfe-kpis">
-          <span>Target Weight: <strong>25.0%</strong></span>
-          <span>Action: <strong>BUY +$42,500</strong></span>
-        </div>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.runRebalance([{ symbol: ticker, marketValue: 100000, targetWeight: 0.25 }]);
+            setLiveStatus(`LIVE REBAL Total=$${res.totalValue} (${res.trades[0]?.action ?? 'HOLD'})`);
+          }}
+        >
+          Run Live Rebalance
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
       </div>
     );
   }
