@@ -141,6 +141,20 @@ export class FinOpsApiClient {
     });
   }
 
+  runRebalance(positions: Array<{ symbol: string; marketValue: number; targetWeight: number }>): Promise<{ totalValue: number; trades: Array<{ symbol: string; deltaValue: number; action: string }> }> {
+    return this.request('/api/v1/risk/rebalance', {
+      method: 'POST',
+      body: JSON.stringify({ positions }),
+    });
+  }
+
+  runWhatIf(payload: { symbol: string; marketValue: number; beta: number; baseVar99: number; equityShockPct: number; volShockPct: number; maxVar99Limit: number }): Promise<{ symbol: string; stressedPnl: number; stressedVar99: number; breached: boolean }> {
+    return this.request('/api/v1/risk/what-if', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   confirmMfa(code: number): Promise<{ status: string; mfaSecretConfirmed: boolean }> {
     return this.request('/api/v1/auth/mfa/confirm', {
       method: 'POST',

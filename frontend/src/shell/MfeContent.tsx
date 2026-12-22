@@ -208,6 +208,56 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
+  if (mfeId === 'REBAL') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-rebal">
+        <h4>Portfolio Rebalance &amp; Optimizer ({ticker})</h4>
+        <div className="fin-mfe-kpis">
+          <span>Target Weight: <strong>25.0%</strong></span>
+          <span>Action: <strong>BUY +$42,500</strong></span>
+        </div>
+      </div>
+    );
+  }
+
+  if (mfeId === 'RFQ') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-rfq">
+        <h4>Request for Quote · {ticker}</h4>
+        <div className="fin-mfe-kpis">
+          <span>Dealer A: <strong>138.40</strong></span>
+          <span>Dealer B: <strong>138.42</strong></span>
+          <span>Status: <strong>QUOTED</strong></span>
+        </div>
+      </div>
+    );
+  }
+
+  if (mfeId === 'CHAT') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-chat">
+        <h4>Encrypted IB Chat (AES-256-GCM · Audited)</h4>
+        <div className="fin-mfe-kpis">
+          <span>Channel: <strong>DESK-EQ-1</strong></span>
+          <span>Archive: <strong>IMMUTABLE</strong></span>
+        </div>
+      </div>
+    );
+  }
+
+  if (mfeId === 'NEWS') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-news">
+        <h4>Aggregated News Wire &amp; Screener · {ticker}</h4>
+        <div className="fin-mfe-kpis">
+          <span>P/E: <strong>28.4x</strong></span>
+          <span>Mkt Cap: <strong>$3.4T</strong></span>
+          <span>Wire: <strong>LIVE</strong></span>
+        </div>
+      </div>
+    );
+  }
+
   // LEGACY sandboxed view
   return (
     <div className="fin-mfe-body" data-testid={`mfe-legacy-${ticker}`}>

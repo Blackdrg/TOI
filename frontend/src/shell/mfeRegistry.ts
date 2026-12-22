@@ -14,7 +14,11 @@ export type MfeId =
   | 'SURVEILLANCE'
   | 'EXECUTION'
   | 'APPROVALS'
-  | 'NOTEBOOK';
+  | 'NOTEBOOK'
+  | 'REBAL'
+  | 'RFQ'
+  | 'CHAT'
+  | 'NEWS';
 
 export interface MfeDescriptor {
   id: MfeId;
@@ -154,6 +158,38 @@ export const MFE_REGISTRY: MfeDescriptor[] = [
     category: 'Analytics',
     shortcut: 'Shift+Alt+6',
     description: 'Interactive Black-Scholes and Almgren-Chriss research cells.',
+  },
+  {
+    id: 'REBAL',
+    mnemonic: 'REBAL',
+    title: 'Portfolio Rebalance & Optimizer',
+    category: 'Analytics',
+    shortcut: 'Shift+Alt+7',
+    description: 'Target-weight rebalancing and portfolio optimization.',
+  },
+  {
+    id: 'RFQ',
+    mnemonic: 'RFQ',
+    title: 'Request for Quote (RFQ)',
+    category: 'Execution',
+    shortcut: 'Shift+Alt+8',
+    description: 'Multi-dealer RFQ quote solicitation and execution.',
+  },
+  {
+    id: 'CHAT',
+    mnemonic: 'CHAT',
+    title: 'Encrypted IB Chat',
+    category: 'Compliance',
+    shortcut: 'Shift+Alt+9',
+    description: 'End-to-end encrypted institutional messaging with audit archive.',
+  },
+  {
+    id: 'NEWS',
+    mnemonic: 'NEWS',
+    title: 'News Wire & Screener',
+    category: 'Analytics',
+    shortcut: 'Ctrl+Alt+N',
+    description: 'Aggregated market news wire, fundamentals, and equity screener.',
   },
 ];
 

@@ -105,6 +105,8 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/risk/options/price", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/risk/options/implied-vol", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/risk/backtest", Rule.trader(false)),
+            Map.entry("POST /api/v1/risk/what-if", Rule.trader(false)),
+            Map.entry("POST /api/v1/risk/rebalance", Rule.trader(false)),
             Map.entry("POST /api/v1/risk/overrides/request", Rule.trader(true)),
             Map.entry("POST /api/v1/risk/overrides/{overrideId}/approve", Rule.compliance()),
             Map.entry("POST /api/v1/surveillance/rules", Rule.compliance()),
@@ -131,6 +133,11 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/stream/snapshot", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/stream/publish", Rule.trader(false)),
             Map.entry("PUT /api/v1/workspace/layout", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/desk/rfq", Rule.trader(false)),
+            Map.entry("GET /api/v1/desk/rfq", Rule.allFiveRoles(false)),
+            Map.entry("POST /api/v1/desk/chat", Rule.allFiveRoles(false)),
+            Map.entry("GET /api/v1/desk/news", Rule.allFiveRoles(false)),
+            Map.entry("POST /api/v1/desk/nav", new Rule("ops_maker", "change-me-maker", "trader1", "change-me-trader", false, false)),
             Map.entry("GET /ws/stream", Rule.anyAuthenticated())
     );
 
