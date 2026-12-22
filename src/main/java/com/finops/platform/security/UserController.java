@@ -67,6 +67,19 @@ public class UserController {
         return Map.of("username", username, "verified", userService.verifyMfa(username, code));
     }
 
+    @PostMapping("/{username}/mfa/unlock")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, Object> unlockMfa(
+            @PathVariable String username,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        String actor = principal != null ? principal.getName() : null;
+        tenantAccessService.requireUser(actor);
+        userService.assertMfaVerified(actor, mfaCode);
+        userService.unlockMfa(username, username, actor);
+        return Map.of("username", username, "status", "MFA_UNLOCKED", "approvedBy", actor);
+    }
+
     public record CreateUserRequest(
             @NotBlank String username,
             @NotBlank String password,

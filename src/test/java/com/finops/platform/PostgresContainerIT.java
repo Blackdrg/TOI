@@ -63,11 +63,15 @@ class PostgresContainerIT {
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Test
-    void flywayV1ThroughV15MigrateAndAuditChainVerifiesOnRealPostgres17() {
+    void flywayV1ThroughV17MigrateAndAuditChainVerifiesOnRealPostgres17() {
         Integer v15Tables = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('workspace_layouts', 'user_command_history')",
                 Integer.class);
         assertThat(v15Tables).isEqualTo(2);
+        Integer v17Cols = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'platform_users' AND column_name IN ('mfa_failure_count', 'mfa_locked_until', 'last_totp_step')",
+                Integer.class);
+        assertThat(v17Cols).isEqualTo(3);
         auditLogService.record("pg-smoke", "SMOKE_TEST", "SYSTEM", "1", "ok", Instant.now());
         var result = auditLogService.verifyChain();
         assertThat(result.valid()).isTrue();

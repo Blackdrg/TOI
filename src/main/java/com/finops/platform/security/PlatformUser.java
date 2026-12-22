@@ -34,6 +34,21 @@ public class PlatformUser {
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
+    @Column(name = "password_change_required", nullable = false)
+    private boolean passwordChangeRequired;
+
+    @Column(name = "mfa_secret_shown", nullable = false)
+    private boolean mfaSecretShown = true;
+
+    @Column(name = "mfa_failure_count", nullable = false)
+    private int mfaFailureCount = 0;
+
+    @Column(name = "mfa_locked_until")
+    private java.time.Instant mfaLockedUntil;
+
+    @Column(name = "last_totp_step")
+    private Long lastTotpStep;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -103,5 +118,50 @@ public class PlatformUser {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isPasswordChangeRequired() {
+        return passwordChangeRequired;
+    }
+
+    public void setPasswordChangeRequired(boolean passwordChangeRequired) {
+        this.passwordChangeRequired = passwordChangeRequired;
+    }
+
+    public boolean isMfaSecretShown() {
+        return mfaSecretShown;
+    }
+
+    public void setMfaSecretShown(boolean mfaSecretShown) {
+        this.mfaSecretShown = mfaSecretShown;
+    }
+
+    public void updatePasswordHash(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+        this.passwordChangeRequired = false;
+    }
+
+    public int getMfaFailureCount() {
+        return mfaFailureCount;
+    }
+
+    public void setMfaFailureCount(int mfaFailureCount) {
+        this.mfaFailureCount = mfaFailureCount;
+    }
+
+    public java.time.Instant getMfaLockedUntil() {
+        return mfaLockedUntil;
+    }
+
+    public void setMfaLockedUntil(java.time.Instant mfaLockedUntil) {
+        this.mfaLockedUntil = mfaLockedUntil;
+    }
+
+    public Long getLastTotpStep() {
+        return lastTotpStep;
+    }
+
+    public void setLastTotpStep(Long lastTotpStep) {
+        this.lastTotpStep = lastTotpStep;
     }
 }

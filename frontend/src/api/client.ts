@@ -1,3 +1,11 @@
+export interface AuthMe {
+  username: string;
+  roles: string[];
+  tenantId: string;
+  mfaEnrolled: boolean;
+  passwordChangeRequired?: boolean;
+}
+
 export interface AuditVerification {
   valid: boolean;
   totalEvents: number;
@@ -103,7 +111,8 @@ export class FinOpsApiClient {
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(path, {
+    const baseUrl = (import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ?? '';
+    const res = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
@@ -119,6 +128,24 @@ export class FinOpsApiClient {
 
   verifyAuditChain(): Promise<AuditVerification> {
     return this.request('/api/v1/audit/verify');
+  }
+
+  getAuthMe(): Promise<AuthMe> {
+    return this.request('/api/v1/auth/me');
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Promise<{ status: string; passwordChangeRequired: boolean; mfaSecret?: string }> {
+    return this.request('/api/v1/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  }
+
+  confirmMfa(code: number): Promise<{ status: string; mfaSecretConfirmed: boolean }> {
+    return this.request('/api/v1/auth/mfa/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
   }
 
   replayPositions(asOfEventTime: string, asOfRecordedTime: string, accountId?: string): Promise<PositionView[]> {

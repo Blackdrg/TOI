@@ -117,9 +117,9 @@ public class ReconciliationController {
     }
 
     @PostMapping("/cash/reconcile")
-    @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('OPS_MAKER', 'ADMIN')")
     public CashAndPositionReconciliationService.StatementReconResult reconcileCash(
-            @RequestBody CashReconRequest request, Principal principal) {
+            @Valid @RequestBody CashReconRequest request, Principal principal) {
         String actor = principal != null ? principal.getName() : null;
         tenantAccessService.assertCanAccessAccount(actor, request.accountId());
         return statementReconService.reconcileCash(

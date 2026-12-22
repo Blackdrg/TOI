@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { FinOpsApiClient, type AuthMe } from '../api/client';
 import {
   AppLauncherGrid,
   CarouselTabBar,
@@ -28,10 +29,64 @@ import './shell.css';
 
 const FDC3_CHANNELS: Fdc3Channel[] = ['red', 'green', 'blue', 'amber', 'none'];
 
-export const TerminalShellApp: React.FC = () => {
+export interface TerminalShellAppProps {
+  initialAuthUser?: AuthMe & { password?: string };
+}
+
+export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthUser }) => {
+  const [authUser, setAuthUser] = useState<(AuthMe & { password: string }) | null>(
+    initialAuthUser ? { ...initialAuthUser, password: initialAuthUser.password ?? '' } : null
+  );
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [onceMfaSecret, setOnceMfaSecret] = useState<string | null>(null);
+  const [mfaConfirmCode, setMfaConfirmCode] = useState('');
   const [state, setState] = useState<ShellState>(() => createInitialShellState());
   const [cmdValue, setCmdValue] = useState('');
   const cmdInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!authUser) return;
+    let timer = window.setTimeout(() => {
+      setAuthUser(null);
+      setLoginPass('');
+      setLoginError('Session locked due to inactivity.');
+    }, 15 * 60 * 1000);
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setAuthUser(null);
+        setLoginPass('');
+        setLoginError('Session locked due to inactivity.');
+      }, 15 * 60 * 1000);
+    };
+    window.addEventListener('keydown', reset);
+    window.addEventListener('mousedown', reset);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('keydown', reset);
+      window.removeEventListener('mousedown', reset);
+    };
+  }, [authUser]);
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginUser.trim() || !loginPass.trim()) {
+      setLoginError('Username and password are required.');
+      return;
+    }
+    setLoginError(null);
+    try {
+      const client = new FinOpsApiClient(loginUser.trim(), loginPass);
+      const me = await client.getAuthMe();
+      setAuthUser({ ...me, password: loginPass });
+      setLoginPass('');
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Authentication failed.');
+    }
+  };
 
   const executeCommand = useCallback((raw: string) => {
     const parsed = parseCommand(raw);
@@ -132,6 +187,97 @@ export const TerminalShellApp: React.FC = () => {
         ? state.panels.slice(0, 2)
         : state.panels;
 
+  if (!authUser) {
+    return (
+      <div className="fin-shell-root" data-theme={state.theme} data-density={state.density} data-testid="terminal-auth-gate">
+        <form className="fin-login-card" onSubmit={handleSignIn} style={{ maxWidth: 360, margin: '10vh auto', padding: 24 }}>
+          <h2>FINOPS TERMINAL · SIGN IN</h2>
+          {loginError && <div role="alert" style={{ color: '#ef4444', marginBottom: 8 }}>{loginError}</div>}
+          <input
+            aria-label="Username"
+            placeholder="Username"
+            value={loginUser}
+            onChange={(e) => setLoginUser(e.target.value)}
+            style={{ display: 'block', width: '100%', marginBottom: 8, padding: 8 }}
+          />
+          <input
+            aria-label="Password"
+            placeholder="Password"
+            type="password"
+            value={loginPass}
+            onChange={(e) => setLoginPass(e.target.value)}
+            style={{ display: 'block', width: '100%', marginBottom: 12, padding: 8 }}
+          />
+          <button type="submit" style={{ padding: '8px 16px' }}>Sign In</button>
+        </form>
+      </div>
+    );
+  }
+
+  if (authUser.passwordChangeRequired || onceMfaSecret) {
+    return (
+      <div className="fin-shell-root" data-theme={state.theme} data-density={state.density} data-testid="terminal-password-change-gate">
+        <div className="fin-login-card" style={{ maxWidth: 420, margin: '10vh auto', padding: 24 }}>
+          <h2>PASSWORD CHANGE &amp; MFA SETUP</h2>
+          {loginError && <div role="alert" style={{ color: '#ef4444', marginBottom: 8 }}>{loginError}</div>}
+          {onceMfaSecret ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoginError(null);
+                try {
+                  const client = new FinOpsApiClient(authUser.username, authUser.password);
+                  await client.confirmMfa(Number(mfaConfirmCode));
+                  setOnceMfaSecret(null);
+                  setMfaConfirmCode('');
+                } catch (err) {
+                  setLoginError(err instanceof Error ? err.message : 'Invalid MFA code.');
+                }
+              }}
+            >
+              <p>Save your one-time TOTP MFA secret (shown once only):</p>
+              <code data-testid="once-mfa-secret" style={{ display: 'block', padding: 8, marginBottom: 12 }}>{onceMfaSecret}</code>
+              <input
+                aria-label="Confirm MFA Code"
+                placeholder="6-digit TOTP code"
+                value={mfaConfirmCode}
+                onChange={(e) => setMfaConfirmCode(e.target.value)}
+                style={{ display: 'block', width: '100%', marginBottom: 12, padding: 8 }}
+              />
+              <button type="submit" style={{ padding: '8px 16px' }}>Confirm MFA &amp; Continue</button>
+            </form>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setLoginError(null);
+                try {
+                  const client = new FinOpsApiClient(authUser.username, authUser.password);
+                  const res = await client.changePassword(authUser.password, newPassword);
+                  setAuthUser({ ...authUser, password: newPassword, passwordChangeRequired: false });
+                  setNewPassword('');
+                  if (res.mfaSecret) setOnceMfaSecret(res.mfaSecret);
+                } catch (err) {
+                  setLoginError(err instanceof Error ? err.message : 'Password change failed.');
+                }
+              }}
+            >
+              <input
+                aria-label="New Password"
+                placeholder="New Password (>= 12 chars)"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                style={{ display: 'block', width: '100%', marginBottom: 12, padding: 8 }}
+              />
+              <button type="submit" style={{ padding: '8px 16px' }}>Update Password</button>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="fin-shell-root"
@@ -172,6 +318,17 @@ export const TerminalShellApp: React.FC = () => {
               value={state.density}
               onChange={(density) => setState((p) => ({ ...p, density }))}
             />
+            <button
+              type="button"
+              className="fin-btn"
+              onClick={() => {
+                setAuthUser(null);
+                setLoginPass('');
+                setLoginError(null);
+              }}
+            >
+              Sign Out
+            </button>
           </div>
         </ToolbarStrip>
         <div className={`fin-panel-grid fin-layout-${state.layoutMode}`} data-testid="panel-grid">
@@ -295,7 +452,7 @@ export const TerminalShellApp: React.FC = () => {
           </div>
         )}
         <StatusFooter
-          left={`OIDC: ${state.oidcUser} · MFA: ${state.mfaVerified ? 'VERIFIED' : 'STEP-UP'}`}
+          left={`USER: ${authUser.username} · ROLES: ${authUser.roles.join(',')} · TENANT: ${authUser.tenantId} · MFA: ${authUser.mfaEnrolled ? 'ENROLLED' : 'UNENROLLED'}`}
           right={`LAYOUT: ${state.layoutMode.toUpperCase()} · THEME: ${state.theme.toUpperCase()} · DENSITY: ${state.density.toUpperCase()}`}
         />
       </TerminalShell>

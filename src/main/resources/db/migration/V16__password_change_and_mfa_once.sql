@@ -1,0 +1,5 @@
+ALTER TABLE platform_users
+    ADD COLUMN IF NOT EXISTS password_change_required BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE platform_users
+    ADD COLUMN IF NOT EXISTS mfa_secret_shown BOOLEAN NOT NULL DEFAULT TRUE;

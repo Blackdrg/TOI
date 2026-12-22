@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, act } from '@testing-library/react';
 import { parseCommand } from './commandParser';
 import {
   broadcastFdc3Context,
@@ -53,7 +53,11 @@ describe('Stage 3: Shell & MFE', () => {
   });
 
   it('renders 4 panels and toggles Launchpad & App Launcher', () => {
-    render(<TerminalShellApp />);
+    render(
+      <TerminalShellApp
+        initialAuthUser={{ username: 'test-user', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: false, password: '' }}
+      />
+    );
     expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
     expect(screen.getByTestId('shell-panel-panel-4')).toBeInTheDocument();
 
@@ -62,5 +66,91 @@ describe('Stage 3: Shell & MFE', () => {
 
     fireEvent.click(screen.getByText('APPS (Alt+Space)'));
     expect(screen.getByTestId('app-launcher-overlay')).toBeInTheDocument();
+  });
+
+  it('requires sign-in before rendering terminal, shows /auth/me in footer, and signs out cleanly', async () => {
+    render(<TerminalShellApp />);
+    expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
+    expect(screen.queryByTestId('shell-panel-panel-1')).not.toBeInTheDocument();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 })
+    );
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'trader1' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    expect(screen.getByText(/USER: trader1 · ROLES: TRADER · TENANT: TENANT-1 · MFA: ENROLLED/)).toBeInTheDocument();
+    expect(screen.getByTestId('sim-banner-port')).toHaveTextContent('SIMULATED');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
+    fetchMock.mockRestore();
+  });
+
+  it('locks session on 15-minute inactivity timeout', () => {
+    vi.useFakeTimers();
+    render(
+      <TerminalShellApp
+        initialAuthUser={{ username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true, password: 'secret' }}
+      />
+    );
+    expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(15 * 60 * 1000 + 100);
+    });
+    expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Session locked due to inactivity.');
+    vi.useRealTimers();
+  });
+
+  it('enforces forced password change and 6-digit MFA confirmation before terminal', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ username: 'real_admin', roles: ['ADMIN'], tenantId: 'ALL', mfaEnrolled: true, passwordChangeRequired: true }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ status: 'PASSWORD_CHANGED', passwordChangeRequired: false, mfaSecret: 'JBSWY3DPEHPK3PXP' }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Invalid MFA' }), { status: 403 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ status: 'MFA_CONFIRMED', mfaSecretConfirmed: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      );
+
+    render(<TerminalShellApp />);
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'real_admin' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongAdmin!2026#' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+
+    expect(await screen.findByTestId('terminal-password-change-gate')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'NewStrongAdmin!2026#' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update Password' }));
+
+    expect(await screen.findByTestId('once-mfa-secret')).toHaveTextContent('JBSWY3DPEHPK3PXP');
+    fireEvent.change(screen.getByLabelText('Confirm MFA Code'), { target: { value: '000000' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm MFA/i }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Confirm MFA Code'), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: /Confirm MFA/i }));
+    expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    fetchMock.mockRestore();
   });
 });

@@ -264,8 +264,9 @@ class FollowUpAuditHardeningTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"u_mfa_ok\",\"password\":\"p\",\"roles\":\"TRADER\",\"tenantId\":\"TENANT-1\"}"))
                 .andExpect(status().isCreated());
+        int resetCode = testMfaHelper.ensureEnrolledAndGetCode("admin1");
         mockMvc.perform(post("/api/v1/execution/kill-switch/reset").with(httpBasic("admin1", "change-me-admin"))
-                        .header("X-MFA-Code", adminCode))
+                        .header("X-MFA-Code", resetCode))
                 .andExpect(status().isOk());
 
         // Same activator (admin1) CANNOT reset their own kill switch even with valid MFA

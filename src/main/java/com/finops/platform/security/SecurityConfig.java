@@ -2,6 +2,7 @@ package com.finops.platform.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -16,18 +17,55 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    private static final String[] ALL_ROLES = {"TRADER", "OPS_MAKER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN"};
+
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthRateLimitFilter authRateLimitFilter)
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            AuthRateLimitFilter authRateLimitFilter,
+            PasswordChangeEnforcementFilter passwordChangeEnforcementFilter)
             throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(authRateLimitFilter, BasicAuthenticationFilter.class)
+                .addFilterAfter(passwordChangeEnforcementFilter, BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/actuator/**").hasAnyRole("ADMIN", "OPS_CHECKER")
-                        .requestMatchers("/api/v1/**").authenticated()
-                        .anyRequest().authenticated())
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/change-password", "/api/v1/auth/mfa/confirm").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/audit", "/api/v1/audit/verify").hasAnyRole("ADMIN", "COMPLIANCE_OFFICER", "OPS_CHECKER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/unlock").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/enroll", "/api/v1/users/*/mfa/verify").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/execution/kill-switch/status").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/execution/kill-switch/activate").hasAnyRole("TRADER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/execution/kill-switch/reset").hasAnyRole("OPS_CHECKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/execution/orders", "/api/v1/execution/orders/*/fills", "/api/v1/execution/orders/*/cancel", "/api/v1/execution/orders/*/replace", "/api/v1/execution/schedule/almgren-chriss").hasAnyRole("TRADER", "OPS_MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/approvals/pending").hasAnyRole("OPS_MAKER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/approvals").hasAnyRole("OPS_MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/approvals/*/decide").hasAnyRole("OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/data-quality/conflicts/open").hasAnyRole("OPS_MAKER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/data-quality/ingest", "/api/v1/data-quality/ingest-sftp", "/api/v1/data-quality/identifiers/symbol-change").hasAnyRole("OPS_MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/data-quality/conflicts/*/resolve").hasAnyRole("OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/data-quality/prices/*").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/reconciliation/exceptions/open").hasAnyRole("OPS_MAKER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/reconciliation/confirmations", "/api/v1/reconciliation/run", "/api/v1/reconciliation/positions/reconcile", "/api/v1/reconciliation/cash/reconcile", "/api/v1/reconciliation/fail-model/train").hasAnyRole("OPS_MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/reconciliation/exceptions/*/decide").hasAnyRole("OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/risk/exposure", "/api/v1/risk/var", "/api/v1/risk/stress", "/api/v1/risk/backtest", "/api/v1/risk/overrides/request").hasAnyRole("TRADER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/risk/options/price", "/api/v1/risk/options/implied-vol").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/risk/overrides/*/approve").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/surveillance/rules", "/api/v1/surveillance/rules/*/approve", "/api/v1/surveillance/scan", "/api/v1/surveillance/cases/*/decide").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/surveillance/events").hasAnyRole("TRADER", "COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/surveillance/metrics", "/api/v1/surveillance/reports").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/trades").hasAnyRole("TRADER", "OPS_MAKER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/trades/*", "/api/v1/trades/pnl", "/api/v1/positions/replay", "/api/v1/fx/convert").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/stream/snapshot").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/stream/publish").hasAnyRole("TRADER", "OPS_MAKER", "ADMIN")
+                        .requestMatchers("/api/v1/workspace/**").hasAnyRole(ALL_ROLES)
+                        .requestMatchers("/ws/stream").hasAnyRole(ALL_ROLES)
+                        .anyRequest().denyAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }

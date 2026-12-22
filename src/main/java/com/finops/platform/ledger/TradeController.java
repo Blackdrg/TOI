@@ -1,5 +1,6 @@
 package com.finops.platform.ledger;
 
+import com.finops.platform.audit.AuditLogService;
 import com.finops.platform.referencedata.AccountRepository;
 import com.finops.platform.security.TenantAccessService;
 import jakarta.validation.Valid;
@@ -33,6 +34,7 @@ public class TradeController {
     private final FxConversionService fxService;
     private final AccountRepository accountRepository;
     private final TenantAccessService tenantAccessService;
+    private final AuditLogService auditLogService;
 
     public TradeController(
             TradeIngestionService ingestionService,
@@ -41,7 +43,8 @@ public class TradeController {
             CostBasisAndPnlService pnlService,
             FxConversionService fxService,
             AccountRepository accountRepository,
-            TenantAccessService tenantAccessService) {
+            TenantAccessService tenantAccessService,
+            AuditLogService auditLogService) {
         this.ingestionService = ingestionService;
         this.replayService = replayService;
         this.tradeRepository = tradeRepository;
@@ -49,6 +52,7 @@ public class TradeController {
         this.fxService = fxService;
         this.accountRepository = accountRepository;
         this.tenantAccessService = tenantAccessService;
+        this.auditLogService = auditLogService;
     }
 
     @PostMapping("/trades")
@@ -146,9 +150,11 @@ public class TradeController {
         String actor = principal != null ? principal.getName() : null;
         if (accountId != null && !accountId.isBlank()) {
             tenantAccessService.assertCanAccessAccount(actor, accountId);
+            auditLogService.record(actor, "POSITION_REPLAY_READ", "ACCOUNT", accountId, "asOf=" + asOfEventTime, Instant.now());
             return replayService.replayAccountPositions(accountId, asOfEventTime, asOfRecordedTime);
         }
         tenantAccessService.assertCanAccessAllTenants(actor);
+        auditLogService.record(actor, "POSITION_REPLAY_READ", "ACCOUNT", "ALL", "asOf=" + asOfEventTime, Instant.now());
         return replayService.replayPositions(asOfEventTime, asOfRecordedTime);
     }
 

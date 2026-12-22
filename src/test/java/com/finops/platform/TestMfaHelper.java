@@ -32,6 +32,11 @@ public class TestMfaHelper {
         String secret = user.isMfaEnabled() && user.getMfaSecretEncrypted() != null
                 ? encryptionService.decrypt(user.getMfaSecretEncrypted())
                 : userManagementService.enrollMfa(username, "admin1");
+        user = userRepository.findById(username).orElseThrow();
+        user.setLastTotpStep(null);
+        user.setMfaFailureCount(0);
+        user.setMfaLockedUntil(null);
+        userRepository.saveAndFlush(user);
         return mfaService.generateCodeForStep(secret, Instant.now().getEpochSecond() / 30);
     }
 }

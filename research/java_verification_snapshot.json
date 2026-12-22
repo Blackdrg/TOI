@@ -1,7 +1,4 @@
 {
-  "bsCallDelta" : 0.6368305860070302,
-  "fifoRealisedPnl" : 80.0,
-  "madZScore" : 134.63019999999617,
   "almgrenChrissSlices" : [ 345.0070622898836, 238.80340029469085, 171.32045442945497, 131.61621973429482, 113.25286325167575 ],
   "fifoUnrealisedPnl" : 180.0,
   "shortfallBps" : 50.0,
@@ -9,5 +6,8 @@
   "sqrtImpact" : 0.0016000000000000005,
   "kupiecLrPof" : 0.0,
   "fifoOpenQty" : 60.0,
-  "impliedVol" : 0.20000000000002124
+  "impliedVol" : 0.20000000000002124,
+  "bsCallDelta" : 0.6368305860070302,
+  "fifoRealisedPnl" : 80.0,
+  "madZScore" : 134.63019999999617
 }

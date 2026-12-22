@@ -49,7 +49,7 @@ class Phase5SurveillanceIntegrationTest {
         }
         // 1. Create and approve a versioned rule (maker != checker)
         String ruleResp = mockMvc.perform(post("/api/v1/surveillance/rules")
-                        .with(httpBasic("ops_maker", "change-me-maker"))
+                        .with(httpBasic("compliance1", "change-me-compliance"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -64,11 +64,11 @@ class Phase5SurveillanceIntegrationTest {
 
         String ruleVersionId = objectMapper.readTree(ruleResp).get("ruleVersionId").asText();
 
-        int complianceCode = testMfaHelper.ensureEnrolledAndGetCode("compliance1");
+        int adminCode = testMfaHelper.ensureEnrolledAndGetCode("admin1");
 
         mockMvc.perform(post("/api/v1/surveillance/rules/" + ruleVersionId + "/approve")
-                        .with(httpBasic("compliance1", "change-me-compliance"))
-                        .header("X-MFA-Code", complianceCode))
+                        .with(httpBasic("admin1", "change-me-admin"))
+                        .header("X-MFA-Code", adminCode))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
 
@@ -98,6 +98,7 @@ class Phase5SurveillanceIntegrationTest {
         String caseId = cases.get(0).get("caseId").asText();
 
         // 3. Compliance officer decides case as CONFIRMED_ABUSE (truePositive=true)
+        int complianceCode = testMfaHelper.ensureEnrolledAndGetCode("compliance1");
         mockMvc.perform(post("/api/v1/surveillance/cases/" + caseId + "/decide")
                         .with(httpBasic("compliance1", "change-me-compliance"))
                         .header("X-MFA-Code", complianceCode)

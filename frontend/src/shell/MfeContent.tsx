@@ -61,6 +61,9 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
     return (
       <div className="fin-mfe-body" data-testid={`mfe-risk-${ticker}`}>
+        <div className="fin-sim-banner" data-testid="sim-banner-risk">
+          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
+        </div>
         {eqShock !== 0 && <SimulationWaterMark active />}
         <div className="fin-mfe-kpis">
           <span>
@@ -90,6 +93,9 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   if (mfeId === 'PORT') {
     return (
       <div className="fin-mfe-body" data-testid={`mfe-port-${ticker}`}>
+        <div className="fin-sim-banner" data-testid="sim-banner-port">
+          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
+        </div>
         <HighDensityGrid
           rows={SAMPLE_POSITIONS}
           columns={columns}
@@ -112,6 +118,9 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     });
     return (
       <div className="fin-mfe-body" data-testid={`mfe-order-${ticker}`}>
+        <div className="fin-sim-banner" data-testid="sim-banner-order">
+          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
+        </div>
         <div className="fin-order-ticket">
           <div className="fin-order-row">
             <strong>{ticker}</strong>
@@ -162,6 +171,9 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   if (mfeId === 'BOOK') {
     return (
       <div className="fin-mfe-body" data-testid={`mfe-book-${ticker}`}>
+        <div className="fin-sim-banner" data-testid="sim-banner-book">
+          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
+        </div>
         <DepthBar bidSize={4200} askSize={3100} />
         <DepthBar bidSize={2800} askSize={5400} />
         <DepthBar bidSize={6100} askSize={1900} />
