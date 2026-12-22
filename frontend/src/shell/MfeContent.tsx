@@ -239,11 +239,18 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     return (
       <div className="fin-mfe-body" data-testid="mfe-rfq">
         <h4>Request for Quote · {ticker}</h4>
-        <div className="fin-mfe-kpis">
-          <span>Dealer A: <strong>138.40</strong></span>
-          <span>Dealer B: <strong>138.42</strong></span>
-          <span>Status: <strong>QUOTED</strong></span>
-        </div>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.requestRfq(ticker, 100, 'BUY', 138.42);
+            setLiveStatus(`LIVE RFQ ${res.rfqId} · ${res.status} @ ${res.dealerQuote}`);
+          }}
+        >
+          Solicit Live RFQ
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
       </div>
     );
   }
@@ -252,10 +259,18 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     return (
       <div className="fin-mfe-body" data-testid="mfe-chat">
         <h4>Encrypted IB Chat (AES-256-GCM · Audited)</h4>
-        <div className="fin-mfe-kpis">
-          <span>Channel: <strong>DESK-EQ-1</strong></span>
-          <span>Archive: <strong>IMMUTABLE</strong></span>
-        </div>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.sendChat('DESK-EQ-1', `Ping ${ticker}`);
+            setLiveStatus(`SENT ${res.messageId} (${res.ciphertext.slice(0, 12)}...)`);
+          }}
+        >
+          Send Encrypted Ping
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
       </div>
     );
   }
@@ -264,11 +279,18 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     return (
       <div className="fin-mfe-body" data-testid="mfe-news">
         <h4>Aggregated News Wire &amp; Screener · {ticker}</h4>
-        <div className="fin-mfe-kpis">
-          <span>P/E: <strong>28.4x</strong></span>
-          <span>Mkt Cap: <strong>$3.4T</strong></span>
-          <span>Wire: <strong>LIVE</strong></span>
-        </div>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const items = await apiClient.getNews(ticker);
+            setLiveStatus(items[0] ? `${items[0].source}: ${items[0].headline}` : 'No news');
+          }}
+        >
+          Fetch Live Wire
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
       </div>
     );
   }

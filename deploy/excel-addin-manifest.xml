@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="TaskPaneApp">
+  <Id>76cd618e-dcc7-40b9-b35a-5cd7fa815aa2</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>FinOps Platform</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="FinOps Institutional Excel Add-in" />
+  <Description DefaultValue="Live positions, VaR, and bitemporal ledger sync for Excel." />
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:5173/legacy" />
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+</OfficeApp>
