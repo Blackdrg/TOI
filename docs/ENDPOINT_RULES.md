@@ -6,6 +6,9 @@
 | `GET` | `/api/v1/auth/me` | `AUTHENTICATED` | No | No |
 | `POST` | `/api/v1/auth/change-password` | `AUTHENTICATED` | No | No |
 | `POST` | `/api/v1/auth/mfa/confirm` | `AUTHENTICATED` | No | No |
+| `POST` | `/api/v1/auth/webauthn/challenge` | `AUTHENTICATED` | No | No |
+| `POST` | `/api/v1/webhooks` | `ADMIN` | No | No |
+| `GET` | `/api/v1/webhooks` | `ADMIN`, `COMPLIANCE_OFFICER` | No | No |
 | `GET` | `/api/v1/audit` | `ADMIN`, `COMPLIANCE_OFFICER`, `OPS_CHECKER` | No | No |
 | `GET` | `/api/v1/audit/verify` | `ADMIN`, `COMPLIANCE_OFFICER`, `OPS_CHECKER` | No | No |
 | `POST` | `/api/v1/users` | `ADMIN` | No | Yes |
