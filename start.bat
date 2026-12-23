@@ -5,8 +5,8 @@ cd /d "%~dp0"
 echo ============================================================
 echo  FinOps Platform - Localhost Launcher
 echo ============================================================
-echo  Backend : http://localhost:8080 (H2 + Flyway + TestUserBootstrap)
-echo  Frontend: http://localhost:5173
+echo  Backend : http://127.0.0.1:8080 (bound to 127.0.0.1 only; H2 + Flyway + TestUserBootstrap)
+echo  Frontend: http://localhost:5173 (127.0.0.1 only)
 echo ============================================================
 
 start "FinOps Backend (8080)" cmd /k "cd /d "%~dp0" && gradle bootTestRun --no-daemon"
