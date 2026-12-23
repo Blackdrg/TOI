@@ -364,7 +364,16 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                         }}
                       >
                         {panel.fdc3Channel !== 'none' ? (
-                          <Fdc3ChannelDot channel={panel.fdc3Channel} />
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              display: 'inline-block',
+                              width: 9,
+                              height: 9,
+                              borderRadius: '50%',
+                              background: `var(--fin-fdc3-${panel.fdc3Channel})`,
+                            }}
+                          />
                         ) : (
                           <span>○</span>
                         )}

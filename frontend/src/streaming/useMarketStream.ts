@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react';
 import { TickIndexedDbCache, type TickData } from './tickCache';
+import type { ConnectionState } from './streamWorker';
 
 const cache = new TickIndexedDbCache();
 
-export function useMarketStream(initialSymbols: string[] = ['NVDA', 'AAPL', 'MSFT']) {
-  const [ticks, setTicks] = useState<Record<string, TickData>>(() => {
-    const init: Record<string, TickData> = {};
-    for (const sym of initialSymbols) {
-      init[sym] = {
-        symbol: sym,
-        price: sym === 'NVDA' ? 138.42 : sym === 'AAPL' ? 229.15 : 441.8,
-        bid: 0,
-        ask: 0,
-        seq: 0,
-        timestampMs: Date.now(),
-      };
-    }
-    return init;
-  });
+export function useMarketStream(_initialSymbols: string[] = []) {
+  const [ticks, setTicks] = useState<Record<string, TickData>>({});
+  const [connectionState, setConnectionState] = useState<ConnectionState>('DISCONNECTED');
+  const [lastUpdateMs, setLastUpdateMs] = useState<number | null>(null);
+  const [dataAgeMs, setDataAgeMs] = useState<number | null>(null);
+  const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (lastUpdateMs !== null) {
+        setDataAgeMs(Math.max(0, Date.now() - lastUpdateMs));
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lastUpdateMs]);
 
   useEffect(() => {
     let active = true;
@@ -34,8 +35,17 @@ export function useMarketStream(initialSymbols: string[] = ['NVDA', 'AAPL', 'MSF
       try {
         const worker = new SharedWorker(new URL('./streamWorker.ts', import.meta.url), { type: 'module' });
         worker.port.onmessage = (e: MessageEvent) => {
-          const msg = e.data as { type: string; ticks?: TickData[] };
-          if ((msg.type === 'TICK_BATCH' || msg.type === 'SNAPSHOT') && msg.ticks && msg.ticks.length > 0) {
+          const msg = e.data as { type: string; state?: ConnectionState; ticks?: TickData[] };
+          if (msg.type === 'CONNECTION_STATE' && msg.state) {
+            setConnectionState(msg.state);
+          } else if ((msg.type === 'TICK_BATCH' || msg.type === 'SNAPSHOT') && msg.ticks && msg.ticks.length > 0) {
+            const now = Date.now();
+            const newestTick = msg.ticks[msg.ticks.length - 1];
+            setLastUpdateMs(now);
+            setDataAgeMs(0);
+            if (newestTick.timestampMs > 0) {
+              setLastLatencyMs(Math.max(0, now - newestTick.timestampMs));
+            }
             cache.putTicks(msg.ticks);
             setTicks((prev) => {
               const next = { ...prev };
@@ -45,6 +55,9 @@ export function useMarketStream(initialSymbols: string[] = ['NVDA', 'AAPL', 'MSF
           }
         };
         worker.port.start();
+        const proto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const host = typeof window !== 'undefined' ? window.location.host : '127.0.0.1:8080';
+        worker.port.postMessage({ type: 'CONNECT', url: `${proto}//${host}/ws/stream` });
         return () => {
           active = false;
           worker.port.close();
@@ -59,5 +72,5 @@ export function useMarketStream(initialSymbols: string[] = ['NVDA', 'AAPL', 'MSF
     };
   }, []);
 
-  return ticks;
+  return { ticks, connectionState, lastUpdateMs, dataAgeMs, lastLatencyMs };
 }
