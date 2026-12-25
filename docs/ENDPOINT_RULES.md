@@ -60,3 +60,8 @@
 | `POST` | `/api/v1/stream/publish` | `TRADER`, `OPS_MAKER`, `ADMIN` | No | No |
 | `GET/POST/PUT` | `/api/v1/workspace/**` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes (per user) | No |
 | `GET` | `/ws/stream` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/execution/rfq` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/execution/rfq` | `TRADER`, `OPS_MAKER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/referencedata/screener` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/risk/rebalance` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/risk/what-if` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |

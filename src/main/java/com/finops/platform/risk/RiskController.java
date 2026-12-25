@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
@@ -149,6 +150,62 @@ public class RiskController {
         userManagementService.assertMfaVerified(actor, mfaCode);
         String reason = body != null ? body.getOrDefault("reason", "Approved VaR override") : "Approved VaR override";
         return makerCheckerService.decide(requestId, true, actor, reason);
+    }
+
+    @PostMapping("/what-if")
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    public WhatIfResponse runWhatIf(@Valid @RequestBody WhatIfRequest request) {
+        BigDecimal eqFactor = BigDecimal.valueOf(request.equityShockPct()).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_EVEN);
+        BigDecimal volFactor = BigDecimal.valueOf(request.volShockPct()).divide(BigDecimal.valueOf(100), 6, RoundingMode.HALF_EVEN);
+        BigDecimal stressedPnl = request.marketValue()
+                .multiply(BigDecimal.valueOf(request.beta()))
+                .multiply(eqFactor)
+                .setScale(2, RoundingMode.HALF_EVEN);
+        BigDecimal stressedVar99 = request.baseVar99()
+                .multiply(BigDecimal.ONE.add(eqFactor.abs()).add(volFactor.max(BigDecimal.ZERO)))
+                .setScale(2, RoundingMode.HALF_EVEN);
+        boolean breached = stressedVar99.compareTo(request.maxVar99Limit()) > 0;
+        return new WhatIfResponse(request.symbol(), stressedPnl, stressedVar99, breached);
+    }
+
+    @PostMapping("/rebalance")
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    public RebalanceResponse rebalancePortfolio(@Valid @RequestBody RebalanceRequest request) {
+        BigDecimal totalValue = request.holdings().stream()
+                .map(HoldingInput::marketValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        java.util.List<RebalanceOrder> orders = new java.util.ArrayList<>();
+        for (HoldingInput h : request.holdings()) {
+            BigDecimal targetValue = totalValue.multiply(BigDecimal.valueOf(h.targetWeightPct()))
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_EVEN);
+            BigDecimal delta = targetValue.subtract(h.marketValue());
+            String action = delta.compareTo(BigDecimal.ZERO) > 0 ? "BUY"
+                    : (delta.compareTo(BigDecimal.ZERO) < 0 ? "SELL" : "HOLD");
+            orders.add(new RebalanceOrder(h.symbol(), h.marketValue(), targetValue, delta.abs(), action));
+        }
+        return new RebalanceResponse(totalValue, orders);
+    }
+
+    public record HoldingInput(@NotBlank String symbol, @NotNull BigDecimal marketValue, double targetWeightPct) {}
+    public record RebalanceRequest(@NotNull java.util.List<HoldingInput> holdings) {}
+    public record RebalanceOrder(String symbol, BigDecimal currentValue, BigDecimal targetValue, BigDecimal tradeNotional, String action) {}
+    public record RebalanceResponse(BigDecimal totalPortfolioValue, java.util.List<RebalanceOrder> orders) {}
+
+    public record WhatIfRequest(
+            @NotBlank String symbol,
+            @NotNull BigDecimal marketValue,
+            double beta,
+            @NotNull BigDecimal baseVar99,
+            double equityShockPct,
+            double volShockPct,
+            @NotNull BigDecimal maxVar99Limit) {
+    }
+
+    public record WhatIfResponse(
+            String symbol,
+            BigDecimal stressedPnl,
+            BigDecimal stressedVar99,
+            boolean breached) {
     }
 
     public record VarOverrideRequest(

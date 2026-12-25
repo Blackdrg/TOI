@@ -285,4 +285,33 @@ export class FinOpsApiClient {
       body: JSON.stringify({ requestType, entityId, payload })
     });
   }
+
+  runWhatIf(payload: {
+    symbol: string;
+    marketValue: number;
+    beta: number;
+    baseVar99: number;
+    equityShockPct: number;
+    volShockPct: number;
+    maxVar99Limit: number;
+  }): Promise<{ symbol: string; stressedPnl: number; stressedVar99: number; breached: boolean }> {
+    return this.request('/api/v1/risk/what-if', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+  }
+
+  requestRfq(symbol: string, quantity: number, side: 'BUY' | 'SELL', referencePrice: number): Promise<{
+    rfqId: string;
+    symbol: string;
+    quantity: number;
+    side: string;
+    dealerQuote: number;
+    status: string;
+  }> {
+    return this.request('/api/v1/execution/rfq', {
+      method: 'POST',
+      body: JSON.stringify({ symbol, quantity, side, referencePrice })
+    });
+  }
 }
