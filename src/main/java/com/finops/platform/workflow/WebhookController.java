@@ -37,7 +37,7 @@ public class WebhookController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public List<WebhookRegistration> list() {
         return List.copyOf(registrations);
     }
