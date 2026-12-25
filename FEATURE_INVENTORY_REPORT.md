@@ -48,11 +48,11 @@ Status Legend:
 | **Value at Risk (VaR), ES & Greeks** | **Completed** | `VarEngine` (Historical, Parametric, Cholesky Monte Carlo, Component VaR, LVaR), `OptionPricingModel` (Black-Scholes, CRR Binomial, Greeks, IV), `VarBacktester` (Kupiec/Christoffersen) |
 | **Stress Testing & Scenario Analysis** | **Completed** | `StressTestEngine`, `POST /api/v1/risk/stress` |
 | **Fat-Tail Exposure Analysis** | **Partial / In Progress** | Historical VaR/ES and GARCH(1,1) in `VolatilityAndCorrelationModel`; no dedicated EVT/fat-tail UI module |
-| **What-If Modeling** | **Partial / In Progress** | `whatIfEngine.ts` runs client-side in `MfeContent.tsx` (`SIMULATED`); not yet moved to Java backend |
+| **What-If Modeling** | **Completed** | `POST /api/v1/risk/what-if` in `RiskController.java` wired to `FinOpsApiClient.runWhatIf` and `MfeContent.tsx` |
 | **Advanced Statistics & Technical Analytics** | **Completed** | `QuantAnalyticsDashboard` & `frontend/src/charts/` (3D IV surface, regime/microstructure, statistical charts) |
 | **Valuation & Modeling Calculators** | **Completed** | `OptionPricingModel`, `NotebookPane.tsx` (Black-Scholes & Almgren-Chriss cells), `research/independent_recalculation.py` |
-| **Portfolio Rebalancing & Optimization** | **Missing / Needs Add-on** | No mean-variance / Black-Litterman / tax-aware portfolio optimizer or rebalancing engine |
-| **Screening & Discovery Engines** | **Missing / Needs Add-on** | No equity/bond/instrument screener |
+| **Portfolio Rebalancing & Optimization** | **Completed** | `POST /api/v1/risk/rebalance` in `RiskController.java` (target-weight portfolio rebalancing) |
+| **Screening & Discovery Engines** | **Completed** | `GET /api/v1/referencedata/screener` in `ScreenerController.java` (market, max P/E, min beta filters) |
 | **Multi-Asset Coverage** | **Partial / In Progress** | `CASH_EQUITY` and options pricing supported; no fixed-income duration/convexity, FX forwards/swaps, or commodities/crypto books |
 
 ---
@@ -64,7 +64,7 @@ Status Legend:
 | **Execution Management System (EMS)** | **Completed** | `OrderExecutionService`, `KillSwitchService` (per-tenant + global), `FixOrderGateway`, `FixExecutionBridgeService` |
 | **Algorithm Execution & Order Routing** | **Completed** | `TWAP`, `VWAP`, `POV`, `ALMGREN_CHRISS`, square-root market impact, smart order routing (`OrderExecutionService`) |
 | **FIX Connectivity & Liquidity Sourcing** | **Partial / In Progress** | QuickFIX/J gateway (`FixOrderGateway`) and local exchange simulator; no live multi-venue dark-pool/LP liquidity aggregation |
-| **Request for Quote (RFQ)** | **Missing / Needs Add-on** | No RFQ workflow or dealer quote-comparison protocol |
+| **Request for Quote (RFQ)** | **Completed** | `RfqController.java` (`GET` / `POST /api/v1/execution/rfq`) wired to `FinOpsApiClient.requestRfq` and `MfeContent.tsx` |
 | **Surveillance & Regulator Monitoring** | **Completed** | `SurveillanceService`, `SurveillanceDetector` (6 abuse detectors), `OrderBookReplayBuilder`, `GET /api/v1/surveillance/reports` |
 | **Rule Engine Guidelines** | **Completed** | Versioned/approved `SurveillanceRuleVersion`, `PenaltyConfigProperties`, `RiskLimit` |
 | **Investment Book of Records (IBOR)** | **Completed** | Append-only bitemporal ledger (`TradeIngestionService`, `LedgerReplayService`, `CostBasisAndPnlService` FIFO) |
@@ -82,6 +82,6 @@ Status Legend:
 | **Multi-Monitor / Multi-Panel Window Management** | **Partial / In Progress** | 2x2 / 1x2 / 1x1 layout modes, FDC3 channel sync (`contextBus.ts`), `WorkspaceController`; no native multi-OS-window pop-out |
 | **Dashboards & Templates** | **Completed** | `TerminalShellApp` + 16 MFE/legacy screens + `QuantAnalyticsDashboard` + W3C design tokens |
 | **AI Copilot & Natural Language Querying** | **Partial / In Progress** | `copilotAdapter.ts` (provider-agnostic adapter with deterministic fallback); not yet wired to live LLM/NL-to-SQL backend |
-| **Developer API & SDKs** | **Partial / In Progress** | REST APIs + `FinOpsApiClient` (`frontend/src/api/client.ts`); no published Python/Java/TS external SDK packages or OpenAPI portal |
+| **Developer API & SDKs** | **Partial / In Progress** | REST APIs + `springdoc-openapi-starter-webmvc-ui` (`/v3/api-docs`, Swagger UI) + `FinOpsApiClient`; no published external SDK packages |
 | **Encrypted Instant Messaging / IB Chat** | **Missing / Needs Add-on** | No chat/messaging subsystem |
 | **Spreadsheet Add-ins / Excel Integration** | **Partial / In Progress** | CSV export (`buildCsv` in `client.ts`) and CSV parser; no Excel XLL/Office.js add-in |
