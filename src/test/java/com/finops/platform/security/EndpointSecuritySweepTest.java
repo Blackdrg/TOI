@@ -130,7 +130,8 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/trades/{tradeId}/amend", Rule.adminOnly(true)),
             Map.entry("GET /api/v1/stream/snapshot", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/stream/gap", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/stream/publish", Rule.adminOnly(true)),
+            Map.entry("POST /api/v1/stream/ws-ticket", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/stream/publish", new Rule("feed_service", "change-me-feed", "trader1", "change-me-trader", false, false)),
             Map.entry("PUT /api/v1/workspace/layout", Rule.anyAuthenticated()),
             Map.entry("GET /ws/stream", Rule.anyAuthenticated())
     );
@@ -191,7 +192,7 @@ class EndpointSecuritySweepTest {
                 }
             }
         }
-        discovered.put("GET /ws/stream", "/ws/stream");
+        // /ws/stream is a WebSocket upgrade endpoint using one-time ticket auth (tested in MarketStreamWebSocketTest)
 
         System.out.println("=== ENDPOINT SECURITY SWEEP (" + discovered.size() + " endpoints) ===");
         List<String> missingRules = new ArrayList<>();

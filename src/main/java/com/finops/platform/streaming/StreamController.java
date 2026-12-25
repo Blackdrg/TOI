@@ -2,6 +2,7 @@ package com.finops.platform.streaming;
 
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,15 +23,48 @@ public class StreamController {
     private static final int MAX_PUBLISH_PER_SECOND = 100;
 
     private final DisruptorStreamEngine engine;
+    private final WsTicketService wsTicketService;
+    private Clock clock = Clock.systemUTC();
     private final Map<String, RateBucket> publishBuckets = new ConcurrentHashMap<>();
+
+    void setClock(Clock clock) {
+        this.clock = clock;
+    }
 
     private static final class RateBucket {
         long windowSecond;
         final AtomicInteger count = new AtomicInteger(0);
     }
 
-    public StreamController(DisruptorStreamEngine engine) {
+    public StreamController(DisruptorStreamEngine engine, WsTicketService wsTicketService) {
         this.engine = engine;
+        this.wsTicketService = wsTicketService;
+    }
+
+    @PostMapping("/api/v1/stream/ws-ticket")
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> issueWsTicket(Principal principal) {
+        String actor = principal != null ? principal.getName() : "anonymous";
+        if (!allowTicketIssue(actor)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("error", "TOO_MANY_REQUESTS", "message", "WebSocket ticket rate limit exceeded"));
+        }
+        String ticket = wsTicketService.issueTicket(actor);
+        return ResponseEntity.ok(Map.of("ticket", ticket, "expiresInSeconds", 30));
+    }
+
+    private final Map<String, RateBucket> ticketBuckets = new ConcurrentHashMap<>();
+
+    private boolean allowTicketIssue(String actor) {
+        long nowSec = clock.millis() / 1000L;
+        RateBucket bucket = ticketBuckets.computeIfAbsent(actor, k -> new RateBucket());
+        synchronized (bucket) {
+            if (bucket.windowSecond != nowSec) {
+                bucket.windowSecond = nowSec;
+                bucket.count.set(0);
+            }
+            return bucket.count.incrementAndGet() <= 20;
+        }
     }
 
     @GetMapping("/api/v1/stream/snapshot")
@@ -53,7 +87,7 @@ public class StreamController {
     }
 
     @PostMapping("/api/v1/stream/publish")
-    @PreAuthorize("hasAnyRole('FEED_SERVICE', 'ADMIN')")
+    @PreAuthorize("hasRole('FEED_SERVICE')")
     public ResponseEntity<Map<String, Object>> publish(
             @RequestBody Map<String, Object> body, Principal principal) {
         String actor = principal != null ? principal.getName() : "anonymous";
@@ -103,7 +137,7 @@ public class StreamController {
     }
 
     private boolean allowPublish(String actor) {
-        long nowSec = System.currentTimeMillis() / 1000L;
+        long nowSec = clock.millis() / 1000L;
         RateBucket bucket = publishBuckets.computeIfAbsent(actor, k -> new RateBucket());
         synchronized (bucket) {
             if (bucket.windowSecond != nowSec) {

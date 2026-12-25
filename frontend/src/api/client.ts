@@ -141,38 +141,6 @@ export class FinOpsApiClient {
     });
   }
 
-  requestRfq(symbol: string, quantity: number, side: string, limitPrice: number): Promise<{ rfqId: string; status: string; dealerQuote: number }> {
-    return this.request('/api/v1/desk/rfq', {
-      method: 'POST',
-      body: JSON.stringify({ symbol, quantity, side, limitPrice }),
-    });
-  }
-
-  sendChat(channel: string, message: string): Promise<{ messageId: string; ciphertext: string }> {
-    return this.request('/api/v1/desk/chat', {
-      method: 'POST',
-      body: JSON.stringify({ channel, message }),
-    });
-  }
-
-  getNews(symbol: string): Promise<Array<{ symbol: string; headline: string; source: string }>> {
-    return this.request(`/api/v1/desk/news?symbol=${encodeURIComponent(symbol)}`);
-  }
-
-  runRebalance(positions: Array<{ symbol: string; marketValue: number; targetWeight: number }>): Promise<{ totalValue: number; trades: Array<{ symbol: string; deltaValue: number; action: string }> }> {
-    return this.request('/api/v1/risk/rebalance', {
-      method: 'POST',
-      body: JSON.stringify({ positions }),
-    });
-  }
-
-  runWhatIf(payload: { symbol: string; marketValue: number; beta: number; baseVar99: number; equityShockPct: number; volShockPct: number; maxVar99Limit: number }): Promise<{ symbol: string; stressedPnl: number; stressedVar99: number; breached: boolean }> {
-    return this.request('/api/v1/risk/what-if', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  }
-
   confirmMfa(code: number): Promise<{ status: string; mfaSecretConfirmed: boolean }> {
     return this.request('/api/v1/auth/mfa/confirm', {
       method: 'POST',

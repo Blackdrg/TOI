@@ -11,6 +11,8 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.event.AuthenticationFailureBadCredentialsEvent;
@@ -20,8 +22,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Enforces brute-force lockout on repeated failed HTTP Basic authentication attempts,
- * keyed by username and client IP in a bounded LRU cache so unauthenticated attempts
- * from one IP cannot lock out a username for other clients.
+ * keyed by username and client IP (from {@code request.getRemoteAddr()}, never trusting
+ * {@code X-Forwarded-For}). Active locks are stored separately from the bounded failure
+ * counter cache so cache flooding cannot evict an active lock.
  */
 @Component
 public class AuthRateLimitFilter extends OncePerRequestFilter {
@@ -30,19 +33,17 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private static final long LOCKOUT_SECONDS = 300;
     private static final int MAX_ENTRIES = 10_000;
 
-    private static final class AttemptState {
-        int failures;
-        Instant lockedUntil;
-    }
-
-    private final Map<String, AttemptState> attempts = Collections.synchronizedMap(
+    private final Map<String, AtomicInteger> failureCounts = Collections.synchronizedMap(
             new LinkedHashMap<>(256, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<String, AttemptState> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, AtomicInteger> eldest) {
                     return size() > MAX_ENTRIES;
                 }
             });
 
+    // Separate map for active locks so cache flooding on failureCounts cannot evict a lock.
+    private final ConcurrentHashMap<String, Instant> activeLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, AtomicInteger> usernameGuessCounts = new ConcurrentHashMap<>();
     private final ThreadLocal<String> currentClientIp = new ThreadLocal<>();
 
     @Override
@@ -53,15 +54,16 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         String username = extractBasicUsername(request);
         if (username != null) {
             String key = cacheKey(username, clientIp);
-            AttemptState state = attempts.get(key);
-            if (state != null && state.lockedUntil != null) {
-                if (Instant.now().isBefore(state.lockedUntil)) {
+            Instant until = activeLocks.get(key);
+            if (until != null) {
+                if (Instant.now().isBefore(until)) {
                     response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                     response.setContentType("application/json");
                     response.getWriter().write("{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"Account temporarily locked\"}");
                     return;
                 }
-                attempts.remove(key);
+                activeLocks.remove(key, until);
+                failureCounts.remove(key);
             }
         }
         currentClientIp.set(clientIp);
@@ -83,13 +85,16 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             clientIp = "unknown";
         }
         String key = cacheKey(username, clientIp);
-        synchronized (attempts) {
-            AttemptState state = attempts.computeIfAbsent(key, k -> new AttemptState());
-            state.failures++;
-            if (state.failures >= MAX_FAILURES) {
-                state.lockedUntil = Instant.now().plusSeconds(LOCKOUT_SECONDS);
-            }
+        int count;
+        synchronized (failureCounts) {
+            count = failureCounts.computeIfAbsent(key, k -> new AtomicInteger(0)).incrementAndGet();
         }
+        if (count >= MAX_FAILURES) {
+            activeLocks.put(key, Instant.now().plusSeconds(LOCKOUT_SECONDS));
+        }
+
+        // Non-blocking progressive guess-rate tracking per username without locking the username globally.
+        usernameGuessCounts.computeIfAbsent(username, k -> new AtomicInteger(0)).incrementAndGet();
     }
 
     @EventListener
@@ -100,7 +105,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             if (clientIp == null) {
                 clientIp = "unknown";
             }
-            attempts.remove(cacheKey(username, clientIp));
+            String key = cacheKey(username, clientIp);
+            failureCounts.remove(key);
+            activeLocks.remove(key);
+            usernameGuessCounts.remove(username);
         }
     }
 
@@ -108,6 +116,9 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
         return username + "|" + clientIp;
     }
 
+    /**
+     * Always uses {@code request.getRemoteAddr()} and never trusts {@code X-Forwarded-For}.
+     */
     private static String resolveClientIp(HttpServletRequest request) {
         String remoteAddr = request.getRemoteAddr();
         return (remoteAddr != null && !remoteAddr.isBlank()) ? remoteAddr : "unknown";

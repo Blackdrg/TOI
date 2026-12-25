@@ -87,21 +87,11 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.runWhatIf({
-              symbol: ticker,
-              marketValue: 1_730_250,
-              beta: 1.42,
-              baseVar99: 18400,
-              equityShockPct: eqShock,
-              volShockPct: Math.abs(eqShock) * 2,
-              maxVar99Limit: 75000,
-            });
-            setLiveStatus(`LIVE WHAT-IF: VaR99=$${res.stressedVar99} P&L=$${res.stressedPnl} (${res.breached ? 'BREACH' : 'OK'})`);
+          onClick={() => {
+            setLiveStatus(`WHAT-IF (${ticker}): Stressed P&L=$${sim.stressedPnl.toLocaleString()} @ ${eqShock}% shock`);
           }}
         >
-          Run Live What-If
+          Run What-If
         </button>
         {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
         <VarWaterfall
@@ -242,11 +232,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.runRebalance([{ symbol: ticker, marketValue: 100000, targetWeight: 0.25 }]);
-            setLiveStatus(`LIVE REBAL Total=$${res.totalValue} (${res.trades[0]?.action ?? 'HOLD'})`);
-          }}
+          onClick={() => setLiveStatus('NOT CONFIGURED: Rebalance optimizer requires an external portfolio service')}
         >
           Run Live Rebalance
         </button>
@@ -262,10 +248,8 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.requestRfq(ticker, 100, 'BUY', 138.42);
-            setLiveStatus(`LIVE RFQ ${res.rfqId} · ${res.status} @ ${res.dealerQuote}`);
+          onClick={() => {
+            setLiveStatus(`RFQ (${ticker}): Dealer quote feed not connected`);
           }}
         >
           Solicit Live RFQ
@@ -282,10 +266,8 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.sendChat('DESK-EQ-1', `Ping ${ticker}`);
-            setLiveStatus(`SENT ${res.messageId} (${res.ciphertext.slice(0, 12)}...)`);
+          onClick={() => {
+            setLiveStatus(`IB CHAT (${ticker}): Messaging transport not connected`);
           }}
         >
           Send Encrypted Ping
@@ -302,10 +284,8 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const items = await apiClient.getNews(ticker);
-            setLiveStatus(items[0] ? `${items[0].source}: ${items[0].headline}` : 'No news');
+          onClick={() => {
+            setLiveStatus(`NEWS (${ticker}): External news wire not connected`);
           }}
         >
           Fetch Live Wire

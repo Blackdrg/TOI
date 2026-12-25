@@ -22,7 +22,7 @@ class MarketStreamWebSocketTest {
     @Test
     void publishValidatesDecimalPricesAndEnforcesRateLimit() {
         DisruptorStreamEngine engine = new DisruptorStreamEngine();
-        StreamController controller = new StreamController(engine);
+        StreamController controller = new StreamController(engine, new WsTicketService());
         Principal feedPrincipal = () -> "feed_service";
 
         ResponseEntity<Map<String, Object>> ok = controller.publish(
@@ -47,16 +47,23 @@ class MarketStreamWebSocketTest {
                 if (!"admin".equals(username)) {
                     throw new IllegalArgumentException("Unknown user");
                 }
-                return null;
+                try {
+                    var ctor = PlatformUser.class.getDeclaredConstructor();
+                    ctor.setAccessible(true);
+                    return ctor.newInstance();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
             }
         };
-        MarketStreamWebSocketHandler wsHandler = new MarketStreamWebSocketHandler(engine, stubTenantService);
+        MarketStreamWebSocketHandler wsHandler = new MarketStreamWebSocketHandler(engine, stubTenantService, new WsTicketService());
 
         List<String> sent = new ArrayList<>();
         List<CloseStatus> closed = new ArrayList<>();
 
         WebSocketSession unauthSession = mockWsSession("unauth-1", null, sent, closed);
         wsHandler.afterConnectionEstablished(unauthSession);
+        wsHandler.handleTextMessage(unauthSession, new TextMessage("{\"type\":\"ping\"}"));
         assertEquals(1, closed.size());
         assertEquals(CloseStatus.POLICY_VIOLATION.getCode(), closed.get(0).getCode());
 
@@ -70,7 +77,11 @@ class MarketStreamWebSocketTest {
 
         long startNs = System.nanoTime();
         long seq = engine.publish("AAPL", new BigDecimal("229.1525"), new BigDecimal("229.1400"), new BigDecimal("229.1600"), "SIMULATED");
-        Thread.sleep(50);
+        long deadline = startNs + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+        while (System.nanoTime() < deadline
+                && sent.stream().noneMatch(m -> m.contains("\"type\":\"tick\"") && m.contains("SIMULATED"))) {
+            Thread.onSpinWait();
+        }
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000;
         assertTrue(sent.stream().anyMatch(m -> m.contains("\"type\":\"tick\"") && m.contains("229.1525") && m.contains("SIMULATED")));
 
