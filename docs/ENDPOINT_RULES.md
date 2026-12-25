@@ -69,3 +69,8 @@
 | `GET` | `/api/v1/chat/messages` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `GET` | `/api/v1/news` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/risk/fixed-income/analytics` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/referencedata/corporate-actions/split` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/ledger/nav` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/webhooks/register` | `OPS_MAKER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/webhooks` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/kb/search` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |

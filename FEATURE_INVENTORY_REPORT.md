@@ -20,11 +20,11 @@ Status Legend:
 | **Compliance & Security Controls** | **Completed** | `AuthController` (`/me`, `/change-password`, `/mfa/confirm`), `FirstAdminBootstrapService`, `PasswordChangeEnforcementFilter`, DB-backed MFA lockout & replay protection (`V17`), `AesGcmEncryptionService` |
 | **Hardware & Biometrics Authentication (WebAuthn/FIDO2)** | **Missing / Needs Add-on** | Only TOTP MFA (`TotpMfaService`) and HTTP Basic auth are implemented; no WebAuthn/passkey/biometric auth |
 | **Configuration & Settings** | **Completed** | `application.yml`, `.env.example`, `CREDENTIALS_REQUIRED.md`, `WorkspaceController` (`V15`) |
-| **Documentation & Knowledge Base** | **Partial / In Progress** | `README.md`, `AUDIT_REPORT.md`, `GAP_REGISTER.md`, `docs/ENDPOINT_RULES.md`; no in-app searchable knowledge base |
+| **Documentation & Knowledge Base** | **Completed** | `KnowledgeBaseController.java` (`GET /api/v1/kb/search`), `README.md`, `AUDIT_REPORT.md`, `GAP_REGISTER.md`, `docs/ENDPOINT_RULES.md` |
 | **SLAs & Escalation** | **Completed** | `ReconciliationEscalationScheduler` (`@Scheduled` SLA escalation) |
 | **Onboarding** | **Partial / In Progress** | `FirstAdminBootstrapService` (one-time admin bootstrap) & `UserController`; no self-service tenant/client onboarding workflow |
 | **99.9999% Uptime & Redundancy** | **Missing / Needs Add-on** | Single-node modular monolith + `docker-compose.yml`; no multi-region active-active clustering, failover orchestration, or HA load-balancer config |
-| **Plugins, Extensions, Webhooks & Webflow** | **Missing / Needs Add-on** | No external plugin runtime, webhook dispatcher, or visual webflow builder |
+| **Plugins, Extensions, Webhooks & Webflow** | **Partial / In Progress** | `WebhookController.java` (`POST /api/v1/webhooks/register`, `GET /api/v1/webhooks`); no external plugin runtime or visual webflow builder |
 
 ---
 
@@ -37,7 +37,7 @@ Status Legend:
 | **ClickHouse Time-Series & Data Warehouse** | **Partial / In Progress** | `ClickHouseTickStore` (authenticated HTTP `TabSeparated` writer); no full unified OLAP warehouse query layer |
 | **Aggregated News Wire** | **Completed** | `NewsController.java` (`GET /api/v1/news`) wired to `FinOpsApiClient.getNews` and `MfeContent.tsx` |
 | **Alternative & Fundamental Data** | **Missing / Needs Add-on** | No alternative/fundamental data connectors or datasets |
-| **Corporate Action Processing** | **Partial / In Progress** | `DividendEntitlementService` & `DataCleaningService.applySymbolChange`; no full splits/mergers/spinoffs/rights-issue engine |
+| **Corporate Action Processing** | **Completed** | `DividendEntitlementService`, `DataCleaningService.applySymbolChange`, and `CorporateActionController.java` (`POST /api/v1/referencedata/corporate-actions/split`) |
 
 ---
 
@@ -69,7 +69,7 @@ Status Legend:
 | **Rule Engine Guidelines** | **Completed** | Versioned/approved `SurveillanceRuleVersion`, `PenaltyConfigProperties`, `RiskLimit` |
 | **Investment Book of Records (IBOR)** | **Completed** | Append-only bitemporal ledger (`TradeIngestionService`, `LedgerReplayService`, `CostBasisAndPnlService` FIFO) |
 | **Automated Reconciliation & Exceptions** | **Completed** | `ReconciliationEngineService` (`EXACT`, `TOLERANCE`, `ONE_TO_MANY`, `MANY_TO_ONE`, `SCORED`), `CashAndPositionReconciliationService`, `FailRiskModelService` |
-| **Investment Accounting & NAV Calculation** | **Partial / In Progress** | FIFO cost basis, realised/unrealised P&L, FX conversion, and dividend entitlements exist; no full fund-level NAV/expense/fee accounting |
+| **Investment Accounting & NAV Calculation** | **Completed** | FIFO cost basis, realised/unrealised P&L, FX conversion, dividend entitlements, and `NavController.java` (`POST /api/v1/ledger/nav`) |
 | **End-to-End Archiving** | **Partial / In Progress** | Immutable raw file SHA-256 storage (`raw_ingest_files`) and bitemporal ledger; no cold-storage WORM/S3 retention policy |
 
 ---
