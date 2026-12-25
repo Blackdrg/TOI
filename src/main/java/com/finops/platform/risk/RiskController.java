@@ -186,6 +186,38 @@ public class RiskController {
         return new RebalanceResponse(totalValue, orders);
     }
 
+    @PostMapping("/fixed-income/analytics")
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
+    public FixedIncomeResponse fixedIncomeAnalytics(@Valid @RequestBody FixedIncomeRequest request) {
+        double y = request.yieldRate();
+        int n = request.yearsToMaturity() * request.frequency();
+        double c = (request.faceValue() * request.couponRate()) / request.frequency();
+        double r = y / request.frequency();
+        double price = 0.0;
+        double macWeighted = 0.0;
+        double convSum = 0.0;
+        for (int t = 1; t <= n; t++) {
+            double cf = (t == n) ? (c + request.faceValue()) : c;
+            double df = Math.pow(1.0 + r, t);
+            double pv = cf / df;
+            price += pv;
+            macWeighted += (t / (double) request.frequency()) * pv;
+            convSum += (t * (t + 1) * pv) / Math.pow(1.0 + r, 2);
+        }
+        double macaulayDuration = price > 0 ? macWeighted / price : 0.0;
+        double modifiedDuration = macaulayDuration / (1.0 + r);
+        double convexity = price > 0 ? convSum / (price * request.frequency() * request.frequency()) : 0.0;
+        return new FixedIncomeResponse(
+                BigDecimal.valueOf(price).setScale(4, RoundingMode.HALF_EVEN),
+                BigDecimal.valueOf(macaulayDuration).setScale(4, RoundingMode.HALF_EVEN),
+                BigDecimal.valueOf(modifiedDuration).setScale(4, RoundingMode.HALF_EVEN),
+                BigDecimal.valueOf(convexity).setScale(4, RoundingMode.HALF_EVEN)
+        );
+    }
+
+    public record FixedIncomeRequest(double faceValue, double couponRate, double yieldRate, int yearsToMaturity, int frequency) {}
+    public record FixedIncomeResponse(BigDecimal price, BigDecimal macaulayDuration, BigDecimal modifiedDuration, BigDecimal convexity) {}
+
     public record HoldingInput(@NotBlank String symbol, @NotNull BigDecimal marketValue, double targetWeightPct) {}
     public record RebalanceRequest(@NotNull java.util.List<HoldingInput> holdings) {}
     public record RebalanceOrder(String symbol, BigDecimal currentValue, BigDecimal targetValue, BigDecimal tradeNotional, String action) {}

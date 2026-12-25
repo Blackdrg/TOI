@@ -138,7 +138,11 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/execution/rfq", new Rule("trader1", "change-me-trader", "ops_checker", "change-me-checker", true, false)),
             Map.entry("GET /api/v1/referencedata/screener", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/risk/rebalance", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/risk/what-if", Rule.anyAuthenticated())
+            Map.entry("POST /api/v1/risk/what-if", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/chat/send", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/chat/messages", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/news", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/risk/fixed-income/analytics", Rule.anyAuthenticated())
     );
 
     @Autowired

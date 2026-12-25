@@ -35,7 +35,7 @@ Status Legend:
 | **Low-Latency Market Data Feeds** | **Completed** | LMAX Disruptor `DisruptorStreamEngine`, `/ws/stream`, `SharedWorker` + IndexedDB `tickCache.ts` |
 | **Data Normalization Engine** | **Completed** | `DataCleaningService`, parsers (`CSV`, `FIXED_WIDTH`, `XML`, `FIX`, `SWIFT`, `ISO20022`), `MadOutlierDetector`, conflict queue |
 | **ClickHouse Time-Series & Data Warehouse** | **Partial / In Progress** | `ClickHouseTickStore` (authenticated HTTP `TabSeparated` writer); no full unified OLAP warehouse query layer |
-| **Aggregated News Wire** | **Missing / Needs Add-on** | No news feed ingestion or wire UI |
+| **Aggregated News Wire** | **Completed** | `NewsController.java` (`GET /api/v1/news`) wired to `FinOpsApiClient.getNews` and `MfeContent.tsx` |
 | **Alternative & Fundamental Data** | **Missing / Needs Add-on** | No alternative/fundamental data connectors or datasets |
 | **Corporate Action Processing** | **Partial / In Progress** | `DividendEntitlementService` & `DataCleaningService.applySymbolChange`; no full splits/mergers/spinoffs/rights-issue engine |
 
@@ -53,7 +53,7 @@ Status Legend:
 | **Valuation & Modeling Calculators** | **Completed** | `OptionPricingModel`, `NotebookPane.tsx` (Black-Scholes & Almgren-Chriss cells), `research/independent_recalculation.py` |
 | **Portfolio Rebalancing & Optimization** | **Completed** | `POST /api/v1/risk/rebalance` in `RiskController.java` (target-weight portfolio rebalancing) |
 | **Screening & Discovery Engines** | **Completed** | `GET /api/v1/referencedata/screener` in `ScreenerController.java` (market, max P/E, min beta filters) |
-| **Multi-Asset Coverage** | **Partial / In Progress** | `CASH_EQUITY` and options pricing supported; no fixed-income duration/convexity, FX forwards/swaps, or commodities/crypto books |
+| **Multi-Asset Coverage** | **Partial / In Progress** | `CASH_EQUITY`, options pricing, and fixed-income bond analytics (`POST /api/v1/risk/fixed-income/analytics`: price, Macaulay/modified duration, convexity); no FX forwards/swaps or commodities/crypto books |
 
 ---
 
@@ -83,5 +83,5 @@ Status Legend:
 | **Dashboards & Templates** | **Completed** | `TerminalShellApp` + 16 MFE/legacy screens + `QuantAnalyticsDashboard` + W3C design tokens |
 | **AI Copilot & Natural Language Querying** | **Partial / In Progress** | `copilotAdapter.ts` (provider-agnostic adapter with deterministic fallback); not yet wired to live LLM/NL-to-SQL backend |
 | **Developer API & SDKs** | **Partial / In Progress** | REST APIs + `springdoc-openapi-starter-webmvc-ui` (`/v3/api-docs`, Swagger UI) + `FinOpsApiClient`; no published external SDK packages |
-| **Encrypted Instant Messaging / IB Chat** | **Missing / Needs Add-on** | No chat/messaging subsystem |
+| **Encrypted Instant Messaging / IB Chat** | **Completed** | `ChatController.java` (`POST /api/v1/chat/send`, `GET /api/v1/chat/messages` with AES-256-GCM + `AuditLogService`) wired to `FinOpsApiClient.sendChat` and `MfeContent.tsx` |
 | **Spreadsheet Add-ins / Excel Integration** | **Partial / In Progress** | CSV export (`buildCsv` in `client.ts`) and CSV parser; no Excel XLL/Office.js add-in |

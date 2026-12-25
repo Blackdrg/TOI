@@ -278,8 +278,10 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={() => {
-            setLiveStatus(`IB CHAT (${ticker}): Messaging transport not connected`);
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.sendChat('DESK-EQ-1', `Ping ${ticker}`);
+            setLiveStatus(`SENT ${res.messageId} (${res.ciphertext.slice(0, 12)}...)`);
           }}
         >
           Send Encrypted Ping
@@ -296,8 +298,10 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         <button
           type="button"
           className="fin-btn"
-          onClick={() => {
-            setLiveStatus(`NEWS (${ticker}): External news wire not connected`);
+          onClick={async () => {
+            if (!apiClient) return;
+            const items = await apiClient.getNews(ticker);
+            setLiveStatus(items[0] ? `${items[0].source}: ${items[0].headline}` : 'No news');
           }}
         >
           Fetch Live Wire

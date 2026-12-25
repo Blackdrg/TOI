@@ -314,4 +314,16 @@ export class FinOpsApiClient {
       body: JSON.stringify({ symbol, quantity, side, referencePrice })
     });
   }
+
+  sendChat(room: string, body: string): Promise<{ messageId: string; sender: string; room: string; ciphertext: string; sentAt: string }> {
+    return this.request('/api/v1/chat/send', {
+      method: 'POST',
+      body: JSON.stringify({ room, body })
+    });
+  }
+
+  getNews(symbol?: string): Promise<Array<{ id: string; symbol: string; source: string; headline: string; publishedAt: string }>> {
+    const q = symbol ? `?symbol=${encodeURIComponent(symbol)}` : '';
+    return this.request(`/api/v1/news${q}`);
+  }
 }
