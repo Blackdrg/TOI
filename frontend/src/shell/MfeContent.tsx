@@ -3,6 +3,10 @@ import { FinOpsApiClient } from '../api/client';
 import type { MfeId } from './mfeRegistry';
 import { App as LegacyApp } from '../App';
 import { useMarketStream } from '../streaming/useMarketStream';
+
+const QuantAnalyticsDashboard = React.lazy(() =>
+  import('../charts/QuantAnalyticsDashboard').then((m) => ({ default: m.QuantAnalyticsDashboard }))
+);
 import {
   BreachBanner,
   DepthBar,
@@ -385,6 +389,16 @@ export const MfeContent: React.FC<MfeContentProps> = ({
           <div className="fin-mfe-kpis">No open reconciliation exceptions.</div>
         )}
         <HighDensityGrid rows={reconExceptions} columns={reconCols} rowHeight={26} viewportHeight={180} />
+      </div>
+    );
+  }
+
+  if (mfeId === 'QUANT') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-quant-${ticker}`}>
+        <React.Suspense fallback={<div className="fin-mfe-kpis">Loading Quant Analytics...</div>}>
+          <QuantAnalyticsDashboard />
+        </React.Suspense>
       </div>
     );
   }
