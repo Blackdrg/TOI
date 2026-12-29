@@ -58,8 +58,8 @@ class MarketStreamWebSocketTest {
         };
         MarketStreamWebSocketHandler wsHandler = new MarketStreamWebSocketHandler(engine, stubTenantService, new WsTicketService());
 
-        List<String> sent = new ArrayList<>();
-        List<CloseStatus> closed = new ArrayList<>();
+        List<String> sent = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<CloseStatus> closed = new java.util.concurrent.CopyOnWriteArrayList<>();
 
         WebSocketSession unauthSession = mockWsSession("unauth-1", null, sent, closed);
         wsHandler.afterConnectionEstablished(unauthSession);
