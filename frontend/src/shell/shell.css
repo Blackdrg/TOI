@@ -2,8 +2,8 @@
   height: 100vh;
   width: 100vw;
   overflow: hidden;
-  background: var(--fin-bg-canvas, #0b0e14);
-  color: var(--fin-text-primary, #e2e8f0);
+  background: var(--surface-base, #10141c);
+  color: var(--text-primary, #edf1f7);
   display: flex;
   flex-direction: column;
 }
@@ -43,7 +43,9 @@
 }
 
 .fin-panel-slot {
-  border: 1px solid var(--fin-border-subtle, #1e293b);
+  border: 1px solid var(--border-subtle, #2a3443);
+  background: var(--surface-panel, #171d28);
+  border-radius: var(--radius-sm, 4px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
