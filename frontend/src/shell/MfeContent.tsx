@@ -52,6 +52,8 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [positionsError, setPositionsError] = useState<string | null>(null);
   const [killSwitchActive, setKillSwitchActive] = useState<boolean | null>(null);
   const [auditStatus, setAuditStatus] = useState<string | null>(null);
+  const [reconExceptions, setReconExceptions] = useState<Array<{ id: string; breakType: string; owner: string; failProb: string; status: string }>>([]);
+  const [reconStatus, setReconStatus] = useState<string | null>(null);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
   React.useEffect(() => {
@@ -86,6 +88,21 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         .verifyAuditChain()
         .then((v) => setAuditStatus(`${v.valid ? 'VALID' : 'BROKEN'} · ${v.totalEvents} events · ${v.message}`))
         .catch((err: unknown) => setAuditStatus(err instanceof Error ? err.message : 'Audit check failed'));
+    } else if (mfeId === 'RECONCILIATION') {
+      apiClient
+        .getOpenExceptions()
+        .then((rows) =>
+          setReconExceptions(
+            rows.map((r) => ({
+              id: r.exceptionId,
+              breakType: r.breakType,
+              owner: r.owner,
+              failProb: `${(r.failProbability * 100).toFixed(1)}%`,
+              status: r.status,
+            }))
+          )
+        )
+        .catch((err: unknown) => setReconStatus(err instanceof Error ? err.message : 'Failed to load exceptions'));
     }
   }, [apiClient, mfeId]);
 
@@ -272,11 +289,58 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
+  if (mfeId === 'RECONCILIATION') {
+    const reconCols: GridColumn<(typeof reconExceptions)[0]>[] = [
+      { key: 'id', label: 'EXCEPTION ID' },
+      { key: 'breakType', label: 'BREAK TYPE' },
+      { key: 'owner', label: 'OWNER' },
+      { key: 'failProb', label: 'FAIL PROB' },
+      { key: 'status', label: 'STATUS' },
+    ];
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-reconciliation">
+        <div className="fin-order-row">
+          <button
+            type="button"
+            className="fin-btn"
+            disabled={!apiClient}
+            onClick={async () => {
+              if (!apiClient) return;
+              try {
+                const res = await apiClient.runReconciliation();
+                setReconStatus(`Run complete: ${JSON.stringify(res)}`);
+                const rows = await apiClient.getOpenExceptions();
+                setReconExceptions(
+                  rows.map((r) => ({
+                    id: r.exceptionId,
+                    breakType: r.breakType,
+                    owner: r.owner,
+                    failProb: `${(r.failProbability * 100).toFixed(1)}%`,
+                    status: r.status,
+                  }))
+                );
+              } catch (err) {
+                setReconStatus(err instanceof Error ? err.message : 'Reconciliation run failed');
+              }
+            }}
+          >
+            Run Reconciliation
+          </button>
+          {reconStatus && <span className="fin-mfe-kpis">{reconStatus}</span>}
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to manage reconciliation exceptions</div>}
+        {apiClient && reconExceptions.length === 0 && (
+          <div className="fin-mfe-kpis">No open reconciliation exceptions.</div>
+        )}
+        <HighDensityGrid rows={reconExceptions} columns={reconCols} rowHeight={26} viewportHeight={180} />
+      </div>
+    );
+  }
+
   if (
     mfeId === 'OVERVIEW' ||
     mfeId === 'LEDGER' ||
     mfeId === 'DATAQUALITY' ||
-    mfeId === 'RECONCILIATION' ||
     mfeId === 'RISK_OPS' ||
     mfeId === 'SURVEILLANCE' ||
     mfeId === 'EXECUTION' ||
