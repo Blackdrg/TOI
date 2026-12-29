@@ -23,6 +23,8 @@ class ConnectorsTest {
 
         var kafka = new KafkaEventPublisher(false, null);
         assertThat(kafka.isEnabled()).isFalse();
-        kafka.publish("finops.trades", "T1", "{}");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> kafka.publish("finops.trades", "T1", "{}"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Kafka connector is disabled");
     }
 }
