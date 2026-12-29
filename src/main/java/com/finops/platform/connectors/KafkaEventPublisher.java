@@ -27,10 +27,16 @@ public class KafkaEventPublisher {
 
     public void publish(String topic, String key, String payload) {
         if (!enabled || kafkaTemplate == null) {
-            log.debug("Kafka connector disabled; skipping publish to topic={} key={}", topic, key);
-            return;
+            throw new IllegalStateException("Kafka connector is disabled or unconfigured; cannot confirm broker acknowledgement");
         }
-        kafkaTemplate.send(topic, key, payload);
+        try {
+            kafkaTemplate.send(topic, key, payload).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while awaiting Kafka broker acknowledgement", e);
+        } catch (Exception e) {
+            throw new IllegalStateException("Kafka broker acknowledgement failed: " + e.getMessage(), e);
+        }
     }
 
     public boolean isEnabled() {

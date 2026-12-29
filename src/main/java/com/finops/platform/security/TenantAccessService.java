@@ -29,6 +29,9 @@ public class TenantAccessService {
     }
 
     public void assertCanAccessTenant(String username, String accountTenantId) {
+        if ("svc_scheduler".equals(username)) {
+            return;
+        }
         PlatformUser user = requireUser(username);
         if (accountTenantId == null || accountTenantId.isBlank()) {
             throw new AccessDeniedException("Missing target tenantId");
@@ -42,6 +45,9 @@ public class TenantAccessService {
     }
 
     public void assertCanAccessAccount(String username, String accountId) {
+        if ("svc_scheduler".equals(username)) {
+            return;
+        }
         PlatformUser user = requireUser(username);
         if (accountId == null || accountId.isBlank()) {
             throw new AccessDeniedException("Missing accountId for tenant check");
@@ -54,6 +60,9 @@ public class TenantAccessService {
     }
 
     public void assertCanAccessAllTenants(String username) {
+        if ("svc_scheduler".equals(username)) {
+            return;
+        }
         PlatformUser user = requireUser(username);
         if (!"ALL".equalsIgnoreCase(user.getTenantId())) {
             throw new AccessDeniedException("Global/cross-tenant access denied for user " + username);

@@ -18,7 +18,7 @@ public class ReconciliationEscalationScheduler {
     public ReconciliationEscalationScheduler(
             ReconciliationEngineService engineService,
             @Value("${finops.reconciliation.escalation-owner:ops_checker}") String escalationOwner,
-            @Value("${finops.scheduler.actor:admin1}") String schedulerActor) {
+            @Value("${finops.scheduler.actor:svc_scheduler}") String schedulerActor) {
         this.engineService = engineService;
         this.escalationOwner = escalationOwner;
         this.schedulerActor = schedulerActor;

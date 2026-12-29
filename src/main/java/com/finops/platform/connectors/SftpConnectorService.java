@@ -131,7 +131,8 @@ public class SftpConnectorService {
             };
             client.setServerKeyVerifier(verifier);
         } else {
-            client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+            throw new IllegalStateException(
+                    "SFTP host key verification failed closed: FINOPS_SFTP_HOST_KEY_SHA256 must be configured");
         }
     }
 

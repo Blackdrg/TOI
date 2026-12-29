@@ -75,6 +75,20 @@ public class LowLatencyOrderPipeline {
             BigDecimal limitPrice,
             BigDecimal referencePrice,
             BigDecimal currentPositionQty) {
+        return tryPublishChecked(null, clientOrderId, quantity, limitPrice, referencePrice, currentPositionQty);
+    }
+
+    public PublishResult tryPublishChecked(
+            String tenantId,
+            String clientOrderId,
+            BigDecimal quantity,
+            BigDecimal limitPrice,
+            BigDecimal referencePrice,
+            BigDecimal currentPositionQty) {
+        if (tenantId != null && !tenantId.isBlank() && !killSwitchService.isOrderSubmissionAllowed(tenantId)) {
+            rejectedCount.incrementAndGet();
+            return new PublishResult(false, -1L, "Tenant kill switch or safety gate active for tenant " + tenantId);
+        }
         if (preTradeControlService != null) {
             var check = preTradeControlService.validate(
                     clientOrderId, quantity, limitPrice, referencePrice, currentPositionQty);
@@ -85,7 +99,11 @@ public class LowLatencyOrderPipeline {
         }
         long qtyFixed = quantity.multiply(BigDecimal.valueOf(10_000)).longValue();
         long pxFixed = limitPrice.multiply(BigDecimal.valueOf(10_000)).longValue();
-        return tryPublishRaw(clientOrderId.hashCode(), qtyFixed, pxFixed);
+        return tryPublishRaw(orderIdHash(clientOrderId), qtyFixed, pxFixed);
+    }
+
+    private static long orderIdHash(String clientOrderId) {
+        return clientOrderId != null ? clientOrderId.hashCode() : 0L;
     }
 
     public long publish(long orderIdHash, long quantityFixed, long priceFixed) {
