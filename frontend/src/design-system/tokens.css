@@ -1,28 +1,45 @@
-/* FinOps Terminal — W3C Tokenized CSS Custom Properties ("Invisible UI") */
+/* TOI Terminal — Institutional Design Tokens */
 :root,
 [data-theme="obsidian"] {
   --fin-font-sans: 'Inter', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
   --fin-font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
-  --fin-bg: #090b0e;
-  --fin-surface: #0f1318;
-  --fin-surface-elevated: #151b22;
-  --fin-border: #232b36;
-  --fin-border-subtle: #141920;
-  --fin-text: #e6edf3;
-  --fin-text-muted: #7d8590;
-  --fin-accent: #f59e0b;
-  --fin-tick-up: #22c55e;
-  --fin-tick-down: #ef4444;
-  --fin-tick-flat: #94a3b8;
-  --fin-status-ok: #22c55e;
-  --fin-status-warn: #f59e0b;
-  --fin-status-breach: #ef4444;
-  --fin-status-stale: #eab308;
-  --fin-status-pending: #38bdf8;
-  --fin-fdc3-red: #ef4444;
-  --fin-fdc3-blue: #3b82f6;
-  --fin-fdc3-green: #22c55e;
-  --fin-fdc3-amber: #f59e0b;
+
+  /* Phase 3 Institutional Graphite Palette */
+  --surface-base: #10141c;
+  --surface-panel: #171d28;
+  --surface-elevated: #202938;
+  --border-subtle: #2a3443;
+  --text-primary: #edf1f7;
+  --text-secondary: #9ba8ba;
+  --accent-primary: #668fce;
+  --status-positive: #51ad91;
+  --status-negative: #dc7277;
+  --status-warning: #d8a65e;
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+
+  /* Legacy --fin-* token mappings */
+  --fin-bg: var(--surface-base);
+  --fin-surface: var(--surface-panel);
+  --fin-surface-elevated: var(--surface-elevated);
+  --fin-border: var(--border-subtle);
+  --fin-border-subtle: #1e2634;
+  --fin-text: var(--text-primary);
+  --fin-text-muted: var(--text-secondary);
+  --fin-accent: var(--accent-primary);
+  --fin-tick-up: var(--status-positive);
+  --fin-tick-down: var(--status-negative);
+  --fin-tick-flat: var(--text-secondary);
+  --fin-status-ok: var(--status-positive);
+  --fin-status-warn: var(--status-warning);
+  --fin-status-breach: var(--status-negative);
+  --fin-status-stale: var(--status-warning);
+  --fin-status-pending: var(--accent-primary);
+  --fin-fdc3-red: var(--status-negative);
+  --fin-fdc3-blue: var(--accent-primary);
+  --fin-fdc3-green: var(--status-positive);
+  --fin-fdc3-amber: var(--status-warning);
 }
 
 [data-theme="slate"] {

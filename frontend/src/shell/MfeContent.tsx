@@ -47,7 +47,47 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [orderQty, setOrderQty] = useState('1000');
   const [eqShock, setEqShock] = useState(0);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [positions, setPositions] = useState<Array<{ id: string; symbol: string; qty: string; price: string; pnl: string; var99: string }>>([]);
+  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [positionsError, setPositionsError] = useState<string | null>(null);
+  const [killSwitchActive, setKillSwitchActive] = useState<boolean | null>(null);
+  const [auditStatus, setAuditStatus] = useState<string | null>(null);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
+
+  React.useEffect(() => {
+    if (!apiClient) return;
+    if (mfeId === 'PORT') {
+      setPositionsLoading(true);
+      setPositionsError(null);
+      apiClient
+        .getPositions()
+        .then((rows) => {
+          setPositions(
+            rows.map((r, idx) => ({
+              id: `${r.accountId}-${r.instrumentId}-${idx}`,
+              symbol: r.instrumentId,
+              qty: r.netQuantity.toLocaleString(),
+              price: '—',
+              pnl: r.netCashImpact.toLocaleString(),
+              var99: '—',
+            }))
+          );
+        })
+        .catch((err: unknown) => {
+          setPositionsError(err instanceof Error ? err.message : 'Failed to load positions');
+        })
+        .finally(() => setPositionsLoading(false));
+    } else if (mfeId === 'AUDIT') {
+      apiClient
+        .getKillSwitchStatus()
+        .then((ks) => setKillSwitchActive(ks.killSwitchActive))
+        .catch(() => setKillSwitchActive(null));
+      apiClient
+        .verifyAuditChain()
+        .then((v) => setAuditStatus(`${v.valid ? 'VALID' : 'BROKEN'} · ${v.totalEvents} events · ${v.message}`))
+        .catch((err: unknown) => setAuditStatus(err instanceof Error ? err.message : 'Audit check failed'));
+    }
+  }, [apiClient, mfeId]);
 
   const columns: GridColumn<(typeof SAMPLE_POSITIONS)[0]>[] = useMemo(
     () => [
@@ -120,11 +160,18 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   if (mfeId === 'PORT') {
     return (
       <div className="fin-mfe-body" data-testid={`mfe-port-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-port">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
+        {!apiClient && (
+          <div className="fin-sim-banner" data-testid="sim-banner-port">
+            DISCONNECTED · Sign in to load live portfolio positions
+          </div>
+        )}
+        {positionsLoading && <div className="fin-mfe-kpis">Loading positions...</div>}
+        {positionsError && <div className="fin-mfe-kpis">Error: {positionsError}</div>}
+        {!positionsLoading && !positionsError && apiClient && positions.length === 0 && (
+          <div className="fin-mfe-kpis">No positions found for current tenant.</div>
+        )}
         <HighDensityGrid
-          rows={SAMPLE_POSITIONS}
+          rows={positions}
           columns={columns}
           rowHeight={26}
           viewportHeight={180}
@@ -211,8 +258,16 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   if (mfeId === 'AUDIT') {
     return (
       <div className="fin-mfe-body" data-testid={`mfe-audit-${ticker}`}>
-        <KillSwitchBadge active={false} />
-        <BreachBanner metric="Desk VaR" value="$18,400" limit="$50,000" />
+        <KillSwitchBadge active={Boolean(killSwitchActive)} />
+        {auditStatus ? (
+          <div className="fin-mfe-kpis">
+            <span>Audit Chain: <strong>{auditStatus}</strong></span>
+          </div>
+        ) : (
+          <div className="fin-mfe-kpis">
+            <span>{apiClient ? 'Verifying audit chain...' : 'Sign in to verify audit chain and kill-switch status.'}</span>
+          </div>
+        )}
       </div>
     );
   }

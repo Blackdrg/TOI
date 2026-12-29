@@ -253,6 +253,11 @@ export class FinOpsApiClient {
     return this.request('/api/v1/execution/kill-switch/status');
   }
 
+  getPositions(accountId?: string): Promise<PositionView[]> {
+    const qs = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
+    return this.request<PositionView[]>(`/api/v1/ledger/positions${qs}`);
+  }
+
   activateKillSwitch(reason: string): Promise<{ killSwitchActive: boolean; cancelledOrders: number }> {
     return this.request('/api/v1/execution/kill-switch/activate', {
       method: 'POST',

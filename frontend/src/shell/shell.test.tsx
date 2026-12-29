@@ -92,7 +92,7 @@ describe('Stage 3: Shell & MFE', () => {
 
     expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
     expect(screen.getByText(/USER: trader1 · ROLES: TRADER · TENANT: TENANT-1 · MFA: ENROLLED/)).toBeInTheDocument();
-    expect(screen.getByTestId('sim-banner-port')).toHaveTextContent('SIMULATED');
+    expect(screen.getByTestId('mfe-port-NVDA')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
     expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
