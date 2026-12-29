@@ -54,6 +54,9 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [auditStatus, setAuditStatus] = useState<string | null>(null);
   const [reconExceptions, setReconExceptions] = useState<Array<{ id: string; breakType: string; owner: string; failProb: string; status: string }>>([]);
   const [reconStatus, setReconStatus] = useState<string | null>(null);
+  const [survReport, setSurvReport] = useState<{ reportId: string; jurisdiction: string; count: number; cases: string[] } | null>(null);
+  const [survError, setSurvError] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<string | null>(null);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
   React.useEffect(() => {
@@ -103,6 +106,19 @@ export const MfeContent: React.FC<MfeContentProps> = ({
           )
         )
         .catch((err: unknown) => setReconStatus(err instanceof Error ? err.message : 'Failed to load exceptions'));
+    } else if (mfeId === 'SURVEILLANCE') {
+      setSurvError(null);
+      apiClient
+        .getRegulatoryReport('SEC', new Date(Date.now() - 7 * 86400_000).toISOString(), new Date().toISOString())
+        .then((r) =>
+          setSurvReport({
+            reportId: r.reportId,
+            jurisdiction: r.jurisdiction,
+            count: r.reportableCaseCount,
+            cases: r.caseIds,
+          })
+        )
+        .catch((err: unknown) => setSurvError(err instanceof Error ? err.message : 'Failed to load surveillance report'));
     }
   }, [apiClient, mfeId]);
 
@@ -252,6 +268,33 @@ export const MfeContent: React.FC<MfeContentProps> = ({
               {guardrail.allowed
                 ? `MFA Verified · Ready to route ${orderSide} ${orderQty} ${ticker} ($${guardrail.notional.toLocaleString()})`
                 : guardrail.reasons[0]}
+              {guardrail.allowed && (
+                <button
+                  type="button"
+                  className="fin-btn"
+                  disabled={!apiClient}
+                  onClick={async () => {
+                    if (!apiClient) return;
+                    try {
+                      const res = await apiClient.submitOrder({
+                        clientOrderId: `ORD-${Date.now()}`,
+                        accountId: 'ACC-1',
+                        instrumentId: ticker,
+                        side: orderSide,
+                        quantity: Number(orderQty) || 0,
+                        limitPrice: 138.42,
+                        mfaCode,
+                      });
+                      setOrderStatus(`${res.state} · ${res.orderId}${res.rejectReason ? ` (${res.rejectReason})` : ''}`);
+                    } catch (err) {
+                      setOrderStatus(err instanceof Error ? err.message : 'Order submission failed');
+                    }
+                  }}
+                >
+                  Submit Order
+                </button>
+              )}
+              {orderStatus && <div className="fin-mfe-kpis"><span>{orderStatus}</span></div>}
             </div>
           )}
         </div>
@@ -337,12 +380,28 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
+  if (mfeId === 'SURVEILLANCE') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-surveillance">
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view surveillance cases</div>}
+        {survError && <div className="fin-mfe-kpis">Error: {survError}</div>}
+        {survReport && (
+          <div className="fin-mfe-kpis">
+            <span>Jurisdiction: <strong>{survReport.jurisdiction}</strong></span>
+            <span>Reportable Cases: <strong>{survReport.count}</strong></span>
+            <span>Report ID: <strong>{survReport.reportId}</strong></span>
+          </div>
+        )}
+        {apiClient && !survReport && !survError && <div className="fin-mfe-kpis">Loading surveillance report...</div>}
+      </div>
+    );
+  }
+
   if (
     mfeId === 'OVERVIEW' ||
     mfeId === 'LEDGER' ||
     mfeId === 'DATAQUALITY' ||
     mfeId === 'RISK_OPS' ||
-    mfeId === 'SURVEILLANCE' ||
     mfeId === 'EXECUTION' ||
     mfeId === 'APPROVALS' ||
     mfeId === 'NOTEBOOK'
