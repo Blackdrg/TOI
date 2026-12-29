@@ -420,9 +420,32 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
+  if (mfeId === 'OVERVIEW') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-overview">
+        <div className="fin-mfe-kpis">
+          <span>Operations Overview · {ticker}</span>
+          <KillSwitchBadge active={Boolean(killSwitchActive)} />
+        </div>
+        {auditStatus && <div className="fin-mfe-kpis"><span>{auditStatus}</span></div>}
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to load operations overview</div>}
+      </div>
+    );
+  }
+
+  if (mfeId === 'LEDGER') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-ledger">
+        <div className="fin-mfe-kpis">
+          <span>Bitemporal Ledger · Positions &amp; FIFO Cost Basis</span>
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view ledger positions</div>}
+        <HighDensityGrid rows={positions} columns={columns} rowHeight={26} viewportHeight={180} />
+      </div>
+    );
+  }
+
   if (
-    mfeId === 'OVERVIEW' ||
-    mfeId === 'LEDGER' ||
     mfeId === 'DATAQUALITY' ||
     mfeId === 'RISK_OPS' ||
     mfeId === 'EXECUTION' ||
