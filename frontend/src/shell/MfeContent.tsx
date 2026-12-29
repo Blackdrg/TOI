@@ -3,6 +3,9 @@ import { FinOpsApiClient } from '../api/client';
 import type { MfeId } from './mfeRegistry';
 import { App as LegacyApp } from '../App';
 import { useMarketStream } from '../streaming/useMarketStream';
+import { ReconciliationWorkbench } from '../modules/reconciliation/ReconciliationWorkbench';
+import { RiskMatrixView } from '../modules/risk/RiskMatrixView';
+import { SurveillanceAlertsView } from '../modules/surveillance/SurveillanceAlertsView';
 
 const QuantAnalyticsDashboard = React.lazy(() =>
   import('../charts/QuantAnalyticsDashboard').then((m) => ({ default: m.QuantAnalyticsDashboard }))
@@ -158,60 +161,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   );
 
   if (mfeId === 'RISK') {
-    const sim = runWhatIfSimulation(
-      [{ symbol: ticker, marketValue: 1_730_250, beta: 1.42, baseVar99: 18400 }],
-      { equityShockPct: eqShock, volShockPct: Math.abs(eqShock) * 2, ratesShockBps: 0 },
-      75000
-    );
-    return (
-      <div className="fin-mfe-body" data-testid={`mfe-risk-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-risk">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
-        {eqShock !== 0 && <SimulationWaterMark active />}
-        <div className="fin-mfe-kpis">
-          <span>
-            {ticker} VaR(99%): <strong className="fin-tabular">-${sim.stressedVar99.toLocaleString()}</strong>
-          </span>
-          <span>
-            Stressed P&L: <strong className="fin-tabular">${sim.stressedPnl.toLocaleString()}</strong>
-          </span>
-          <span>
-            Delta: <strong className="fin-tabular">+0.68</strong>
-          </span>
-        </div>
-        <ShockSlider label="Eq Shock %" value={eqShock} min={-20} max={20} onChange={setEqShock} />
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.runWhatIf({
-              symbol: ticker,
-              marketValue: 1_730_250,
-              beta: 1.42,
-              baseVar99: 18400,
-              equityShockPct: eqShock,
-              volShockPct: Math.abs(eqShock) * 2,
-              maxVar99Limit: 75000,
-            });
-            setLiveStatus(`LIVE WHAT-IF: VaR99=$${res.stressedVar99} P&L=$${res.stressedPnl} (${res.breached ? 'BREACH' : 'OK'})`);
-          }}
-        >
-          Run Live What-If
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-        <VarWaterfall
-          items={[
-            { label: 'Eq', value: -12400 },
-            { label: 'Vol', value: -4200 },
-            { label: 'Rates', value: 1800 },
-            { label: 'Net', value: -14800 },
-          ]}
-        />
-        <SparklineChart values={[132, 134, 133, 136, 138, 137, 138.42]} />
-      </div>
-    );
+    return <RiskMatrixView apiClient={apiClient} ticker={ticker} />;
   }
 
   if (mfeId === 'PORT') {
@@ -364,51 +314,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
 
   if (mfeId === 'RECONCILIATION') {
-    const reconCols: GridColumn<(typeof reconExceptions)[0]>[] = [
-      { key: 'id', label: 'EXCEPTION ID' },
-      { key: 'breakType', label: 'BREAK TYPE' },
-      { key: 'owner', label: 'OWNER' },
-      { key: 'failProb', label: 'FAIL PROB' },
-      { key: 'status', label: 'STATUS' },
-    ];
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-reconciliation">
-        <div className="fin-order-row">
-          <button
-            type="button"
-            className="fin-btn"
-            disabled={!apiClient}
-            onClick={async () => {
-              if (!apiClient) return;
-              try {
-                const res = await apiClient.runReconciliation();
-                setReconStatus(`Run complete: ${JSON.stringify(res)}`);
-                const rows = await apiClient.getOpenExceptions();
-                setReconExceptions(
-                  rows.map((r) => ({
-                    id: r.exceptionId,
-                    breakType: r.breakType,
-                    owner: r.owner,
-                    failProb: `${(r.failProbability * 100).toFixed(1)}%`,
-                    status: r.status,
-                  }))
-                );
-              } catch (err) {
-                setReconStatus(err instanceof Error ? err.message : 'Reconciliation run failed');
-              }
-            }}
-          >
-            Run Reconciliation
-          </button>
-          {reconStatus && <span className="fin-mfe-kpis">{reconStatus}</span>}
-        </div>
-        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to manage reconciliation exceptions</div>}
-        {apiClient && reconExceptions.length === 0 && (
-          <div className="fin-mfe-kpis">No open reconciliation exceptions.</div>
-        )}
-        <HighDensityGrid rows={reconExceptions} columns={reconCols} rowHeight={26} viewportHeight={180} />
-      </div>
-    );
+    return <ReconciliationWorkbench apiClient={apiClient} username={username} />;
   }
 
   if (mfeId === 'QUANT') {
@@ -422,20 +328,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
 
   if (mfeId === 'SURVEILLANCE') {
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-surveillance">
-        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view surveillance cases</div>}
-        {survError && <div className="fin-mfe-kpis">Error: {survError}</div>}
-        {survReport && (
-          <div className="fin-mfe-kpis">
-            <span>Jurisdiction: <strong>{survReport.jurisdiction}</strong></span>
-            <span>Reportable Cases: <strong>{survReport.count}</strong></span>
-            <span>Report ID: <strong>{survReport.reportId}</strong></span>
-          </div>
-        )}
-        {apiClient && !survReport && !survError && <div className="fin-mfe-kpis">Loading surveillance report...</div>}
-      </div>
-    );
+    return <SurveillanceAlertsView apiClient={apiClient} />;
   }
 
   if (mfeId === 'OVERVIEW') {
