@@ -7,6 +7,9 @@ import { useMarketStream } from '../streaming/useMarketStream';
 const QuantAnalyticsDashboard = React.lazy(() =>
   import('../charts/QuantAnalyticsDashboard').then((m) => ({ default: m.QuantAnalyticsDashboard }))
 );
+const NotebookPane = React.lazy(() =>
+  import('../components/NotebookPane').then((m) => ({ default: m.NotebookPane }))
+);
 import {
   BreachBanner,
   DepthBar,
@@ -491,14 +494,39 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
-  if (
-    mfeId === 'RISK_OPS' ||
-    mfeId === 'APPROVALS' ||
-    mfeId === 'NOTEBOOK'
-  ) {
+  if (mfeId === 'RISK_OPS') {
     return (
-      <div className="fin-mfe-body" data-testid={`mfe-${mfeId.toLowerCase()}`}>
-        <LegacyApp />
+      <div className="fin-mfe-body" data-testid="mfe-risk_ops">
+        <div className="fin-mfe-kpis">
+          <span>Risk &amp; Margin Operations · {ticker}</span>
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to run stress tests and VaR</div>}
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
+  }
+
+  if (mfeId === 'APPROVALS') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-approvals">
+        <div className="fin-mfe-kpis">
+          <span>Maker-Checker Approvals</span>
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to review pending approvals</div>}
+      </div>
+    );
+  }
+
+  if (mfeId === 'NOTEBOOK') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-notebook">
+        {!apiClient ? (
+          <div className="fin-sim-banner">DISCONNECTED · Sign in to use Notebook</div>
+        ) : (
+          <React.Suspense fallback={<div className="fin-mfe-kpis">Loading Notebook...</div>}>
+            <NotebookPane client={() => apiClient} activeTicker={ticker} onError={(msg) => setLiveStatus(msg)} />
+          </React.Suspense>
+        )}
       </div>
     );
   }
