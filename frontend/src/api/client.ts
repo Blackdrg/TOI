@@ -253,6 +253,10 @@ export class FinOpsApiClient {
     return this.request('/api/v1/execution/kill-switch/status');
   }
 
+  getOrders(): Promise<ExecutionOrder[]> {
+    return this.request<ExecutionOrder[]>('/api/v1/execution/orders');
+  }
+
   getPositions(accountId?: string): Promise<PositionView[]> {
     const qs = accountId ? `?accountId=${encodeURIComponent(accountId)}` : '';
     return this.request<PositionView[]>(`/api/v1/ledger/positions${qs}`);

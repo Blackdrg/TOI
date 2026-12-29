@@ -41,6 +41,11 @@ public class ExecutionController {
         this.tenantAccessService = tenantAccessService;
     }
 
+    @GetMapping("/orders")
+    public java.util.List<ExecutionOrder> listOrders(org.springframework.security.core.Authentication auth) {
+        return executionService.listOrders(auth.getName());
+    }
+
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('TRADER', 'ADMIN')")

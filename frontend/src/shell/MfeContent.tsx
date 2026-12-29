@@ -69,6 +69,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [survError, setSurvError] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string | null>(null);
   const [dqConflicts, setDqConflicts] = useState<Array<{ id: string; entity: string; field: string; status: string }>>([]);
+  const [orders, setOrders] = useState<Array<{ id: string; symbol: string; side: string; qty: string; price: string; state: string }>>([]);
   const stream = useMarketStream([ticker]);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
@@ -146,6 +147,22 @@ export const MfeContent: React.FC<MfeContentProps> = ({
           )
         )
         .catch(() => setDqConflicts([]));
+    } else if (mfeId === 'EXECUTION') {
+      apiClient
+        .getOrders()
+        .then((rows) =>
+          setOrders(
+            rows.map((r) => ({
+              id: r.orderId,
+              symbol: r.instrumentId,
+              side: r.side,
+              qty: r.quantity.toLocaleString(),
+              price: `$${r.limitPrice.toLocaleString()}`,
+              state: r.state,
+            }))
+          )
+        )
+        .catch(() => setOrders([]));
     }
   }, [apiClient, mfeId]);
 
@@ -375,6 +392,14 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
 
   if (mfeId === 'EXECUTION') {
+    const orderCols: GridColumn<(typeof orders)[0]>[] = [
+      { key: 'id', label: 'ORDER ID' },
+      { key: 'symbol', label: 'SYMBOL' },
+      { key: 'side', label: 'SIDE' },
+      { key: 'qty', label: 'QTY' },
+      { key: 'price', label: 'LIMIT' },
+      { key: 'state', label: 'STATE' },
+    ];
     return (
       <div className="fin-mfe-body" data-testid="mfe-execution">
         <div className="fin-mfe-kpis">
@@ -383,6 +408,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         </div>
         {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view execution blotter</div>}
         {orderStatus && <div className="fin-mfe-kpis"><span>Last Order: {orderStatus}</span></div>}
+        <HighDensityGrid rows={orders} columns={orderCols} rowHeight={26} viewportHeight={180} />
       </div>
     );
   }

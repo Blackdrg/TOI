@@ -147,6 +147,7 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/ledger/nav", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/webhooks/register", new Rule("ops_maker", "change-me-maker", "trader1", "change-me-trader", true, false)),
             Map.entry("GET /api/v1/webhooks", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/execution/orders", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/kb/search", Rule.anyAuthenticated())
     );
 

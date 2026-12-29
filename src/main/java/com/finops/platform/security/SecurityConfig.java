@@ -40,7 +40,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/unlock").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/enroll", "/api/v1/users/*/mfa/verify").hasAnyRole(ALL_ROLES)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/execution/kill-switch/status", "/api/v1/execution/rfq", "/api/v1/referencedata/screener", "/api/v1/chat/messages", "/api/v1/news", "/api/v1/webhooks", "/api/v1/kb/search").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/execution/kill-switch/status", "/api/v1/execution/orders", "/api/v1/execution/rfq", "/api/v1/referencedata/screener", "/api/v1/chat/messages", "/api/v1/news", "/api/v1/webhooks", "/api/v1/kb/search").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/v1/chat/send", "/api/v1/risk/fixed-income/analytics", "/api/v1/referencedata/corporate-actions/split", "/api/v1/ledger/nav").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/register").hasAnyRole("OPS_MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/execution/kill-switch/activate").hasAnyRole("TRADER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")

@@ -79,6 +79,19 @@ public class OrderExecutionService {
     }
 
     @Transactional
+    public java.util.List<ExecutionOrder> listOrders(String actor) {
+        return orderRepository.findAll().stream()
+                .filter(o -> {
+                    try {
+                        tenantAccessService.assertCanAccessAccount(actor, o.getAccountId());
+                        return true;
+                    } catch (RuntimeException ex) {
+                        return false;
+                    }
+                })
+                .toList();
+    }
+
     public ExecutionOrder submitOrder(SubmitOrderCommand cmd, String actor) {
         tenantAccessService.assertCanAccessAccount(actor, cmd.accountId());
         Object lock = lockStripes[Math.floorMod(cmd.accountId().hashCode(), LOCK_STRIPES)];
