@@ -9,7 +9,7 @@ echo  Backend : http://127.0.0.1:8080 (bound to 127.0.0.1 only; H2 + Flyway + Te
 echo  Frontend: http://localhost:5173 (127.0.0.1 only)
 echo ============================================================
 
-start "FinOps Backend (8080)" cmd /k "cd /d "%~dp0" && gradle bootTestRun --no-daemon"
+start "FinOps Backend (8080)" cmd /k "cd /d "%~dp0" && gradlew.bat bootRun --no-daemon"
 
 if not exist "%~dp0frontend\node_modules" (
     echo Installing frontend dependencies...
