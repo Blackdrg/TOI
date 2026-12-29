@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FinOpsApiClient } from '../api/client';
 import type { MfeId } from './mfeRegistry';
 import { App as LegacyApp } from '../App';
+import { useMarketStream } from '../streaming/useMarketStream';
 import {
   BreachBanner,
   DepthBar,
@@ -57,6 +58,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [survReport, setSurvReport] = useState<{ reportId: string; jurisdiction: string; count: number; cases: string[] } | null>(null);
   const [survError, setSurvError] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string | null>(null);
+  const stream = useMarketStream([ticker]);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
   React.useEffect(() => {
@@ -303,14 +305,21 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
 
   if (mfeId === 'BOOK') {
+    const tick = stream.ticks[ticker];
     return (
       <div className="fin-mfe-body" data-testid={`mfe-book-${ticker}`}>
         <div className="fin-sim-banner" data-testid="sim-banner-book">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
+          {stream.connectionState.toUpperCase()} · {ticker} · {tick ? `LAST ${tick.price}` : 'NO LIVE TICKS'}
         </div>
-        <DepthBar bidSize={4200} askSize={3100} />
-        <DepthBar bidSize={2800} askSize={5400} />
-        <DepthBar bidSize={6100} askSize={1900} />
+        {tick ? (
+          <>
+            <DepthBar bidSize={Math.round(tick.bid ?? tick.price)} askSize={Math.round(tick.ask ?? tick.price)} />
+          </>
+        ) : (
+          <div className="fin-mfe-kpis">
+            <span>Awaiting live market data stream for {ticker}.</span>
+          </div>
+        )}
       </div>
     );
   }
