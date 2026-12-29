@@ -62,6 +62,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   const [survReport, setSurvReport] = useState<{ reportId: string; jurisdiction: string; count: number; cases: string[] } | null>(null);
   const [survError, setSurvError] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string | null>(null);
+  const [dqConflicts, setDqConflicts] = useState<Array<{ id: string; entity: string; field: string; status: string }>>([]);
   const stream = useMarketStream([ticker]);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
 
@@ -125,6 +126,20 @@ export const MfeContent: React.FC<MfeContentProps> = ({
           })
         )
         .catch((err: unknown) => setSurvError(err instanceof Error ? err.message : 'Failed to load surveillance report'));
+    } else if (mfeId === 'DATAQUALITY') {
+      apiClient
+        .getOpenConflicts()
+        .then((rows) =>
+          setDqConflicts(
+            rows.map((r) => ({
+              id: r.conflictId,
+              entity: `${r.entityType}:${r.entityId}`,
+              field: r.fieldName,
+              status: r.status,
+            }))
+          )
+        )
+        .catch(() => setDqConflicts([]));
     }
   }, [apiClient, mfeId]);
 
@@ -445,10 +460,39 @@ export const MfeContent: React.FC<MfeContentProps> = ({
     );
   }
 
+  if (mfeId === 'DATAQUALITY') {
+    const dqCols: GridColumn<(typeof dqConflicts)[0]>[] = [
+      { key: 'id', label: 'CONFLICT ID' },
+      { key: 'entity', label: 'ENTITY' },
+      { key: 'field', label: 'FIELD' },
+      { key: 'status', label: 'STATUS' },
+    ];
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-dataquality">
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view data quality conflicts</div>}
+        {apiClient && dqConflicts.length === 0 && (
+          <div className="fin-mfe-kpis">No open data quality conflicts.</div>
+        )}
+        <HighDensityGrid rows={dqConflicts} columns={dqCols} rowHeight={26} viewportHeight={180} />
+      </div>
+    );
+  }
+
+  if (mfeId === 'EXECUTION') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-execution">
+        <div className="fin-mfe-kpis">
+          <span>Execution Blotter · {ticker}</span>
+          <KillSwitchBadge active={Boolean(killSwitchActive)} />
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view execution blotter</div>}
+        {orderStatus && <div className="fin-mfe-kpis"><span>Last Order: {orderStatus}</span></div>}
+      </div>
+    );
+  }
+
   if (
-    mfeId === 'DATAQUALITY' ||
     mfeId === 'RISK_OPS' ||
-    mfeId === 'EXECUTION' ||
     mfeId === 'APPROVALS' ||
     mfeId === 'NOTEBOOK'
   ) {
