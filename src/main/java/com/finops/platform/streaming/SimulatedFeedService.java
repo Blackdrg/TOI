@@ -30,6 +30,12 @@ public class SimulatedFeedService {
         this.engine = engine;
     }
 
+    @jakarta.annotation.PostConstruct
+    @org.springframework.context.annotation.Profile("!test")
+    public void initDemoFeed() {
+        start(42L, 10, 5);
+    }
+
     public synchronized void start(long seed, int symbolCount, int ticksPerSecond) {
         stop();
         if (symbolCount <= 0 || ticksPerSecond <= 0) {

@@ -4,7 +4,7 @@ import type { ConnectionState } from './streamWorker';
 
 const cache = new TickIndexedDbCache();
 
-export function useMarketStream(_initialSymbols: string[] = []) {
+export function useMarketStream(_initialSymbols: string[] = [], authHeader?: string) {
   const [ticks, setTicks] = useState<Record<string, TickData>>({});
   const [connectionState, setConnectionState] = useState<ConnectionState>('DISCONNECTED');
   const [lastUpdateMs, setLastUpdateMs] = useState<number | null>(null);
@@ -57,7 +57,8 @@ export function useMarketStream(_initialSymbols: string[] = []) {
         worker.port.start();
         const proto = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const host = typeof window !== 'undefined' ? window.location.host : '127.0.0.1:8080';
-        worker.port.postMessage({ type: 'CONNECT', url: `${proto}//${host}/ws/stream` });
+        const ticketUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/v1/stream/ws-ticket` : '/api/v1/stream/ws-ticket';
+        worker.port.postMessage({ type: 'CONNECT', url: `${proto}//${host}/ws/stream`, ticketUrl, authHeader });
         return () => {
           active = false;
           worker.port.close();

@@ -78,7 +78,7 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/execution/kill-switch/status", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/execution/kill-switch/activate", new Rule("trader1", "change-me-trader", "ops_maker", "change-me-maker", true, false)),
             Map.entry("POST /api/v1/execution/kill-switch/reset", Rule.opsCheckerMfa()),
-            Map.entry("POST /api/v1/execution/orders", Rule.trader(true)),
+            Map.entry("POST /api/v1/execution/orders", new Rule("trader1", "change-me-trader", "ops_checker", "change-me-checker", true, true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/fills", Rule.trader(true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/cancel", Rule.trader(true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/replace", Rule.trader(true)),
@@ -147,8 +147,17 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/ledger/nav", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/webhooks/register", new Rule("ops_maker", "change-me-maker", "trader1", "change-me-trader", true, false)),
             Map.entry("GET /api/v1/webhooks", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/webhooks/deliveries", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/execution/orders", Rule.anyAuthenticated()),
-            Map.entry("GET /api/v1/kb/search", Rule.anyAuthenticated())
+            Map.entry("GET /api/v1/kb/search", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/instruments", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/funds", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/snapshots", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/watchlists", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/tickets", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/agreements", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/notifications", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/surveillance/alerts", Rule.anyAuthenticated())
     );
 
     @Autowired

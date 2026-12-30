@@ -40,15 +40,16 @@ describe('Stage 3: Shell & MFE', () => {
 
   it('supports carousel tab open, close, and reopen', () => {
     const state = createInitialShellState();
+    const initialCount = state.panels[0].tabs.length;
     const withNew = openTabInPanel(state.panels, 'panel-1', 'AUDIT', 'NVDA');
-    expect(withNew[0].tabs.length).toBe(2);
+    expect(withNew[0].tabs.length).toBe(initialCount + 1);
 
     const closed = closeActiveTabInPanel(withNew, 'panel-1', state.closedTabs);
-    expect(closed.panels[0].tabs.length).toBe(1);
+    expect(closed.panels[0].tabs.length).toBe(initialCount);
     expect(closed.closedTabs.length).toBe(1);
 
     const reopened = reopenLastClosedTab(closed.panels, closed.closedTabs);
-    expect(reopened.panels[0].tabs.length).toBe(2);
+    expect(reopened.panels[0].tabs.length).toBe(initialCount + 1);
     expect(reopened.closedTabs.length).toBe(0);
   });
 

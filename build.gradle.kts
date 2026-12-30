@@ -63,7 +63,7 @@ dependencies {
     testImplementation("org.testcontainers:postgresql:1.21.4")
     testImplementation("org.testcontainers:kafka:1.21.4")
     testImplementation("org.testcontainers:clickhouse:1.21.4")
-    testRuntimeOnly("com.h2database:h2")
+    runtimeOnly("com.h2database:h2")
 
     constraints {
         implementation("at.yawk.lz4:lz4-java:1.11.4") {

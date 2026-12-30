@@ -92,6 +92,7 @@ public class OrderExecutionService {
                 .toList();
     }
 
+    @Transactional
     public ExecutionOrder submitOrder(SubmitOrderCommand cmd, String actor) {
         tenantAccessService.assertCanAccessAccount(actor, cmd.accountId());
         Object lock = lockStripes[Math.floorMod(cmd.accountId().hashCode(), LOCK_STRIPES)];

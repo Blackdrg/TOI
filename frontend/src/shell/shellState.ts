@@ -47,8 +47,11 @@ export function createInitialShellState(): ShellState {
       {
         id: 'panel-1',
         fdc3Channel: 'red',
-        activeTabId: 'tab-1',
-        tabs: [{ id: 'tab-1', mfeId: 'RISK', title: 'RISK · NVDA', contextTicker: 'NVDA' }],
+        activeTabId: 'tab-overview',
+        tabs: [
+          { id: 'tab-overview', mfeId: 'OVERVIEW', title: 'OVERVIEW · TERMINAL', contextTicker: 'OVERVIEW' },
+          { id: 'tab-1', mfeId: 'RISK', title: 'RISK · NVDA', contextTicker: 'NVDA' },
+        ],
       },
       {
         id: 'panel-2',

@@ -49,7 +49,11 @@ public class ExecutionController {
     @PostMapping("/orders")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('TRADER', 'ADMIN')")
-    public ExecutionOrder submitOrder(@Valid @RequestBody SubmitOrderRequest req, Principal principal) {
+    public ExecutionOrder submitOrder(
+            @Valid @RequestBody SubmitOrderRequest req,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
+            Principal principal) {
+        userManagementService.assertMfaVerified(principal.getName(), mfaCode);
         return executionService.submitOrder(
                 new OrderExecutionService.SubmitOrderCommand(
                         req.clientOrderId(),

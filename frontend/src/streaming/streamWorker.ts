@@ -20,14 +20,41 @@ function setConnectionState(next: ConnectionState) {
   broadcast({ type: 'CONNECTION_STATE', state: next });
 }
 
-function connectWebSocket(url: string) {
+async function acquireWsTicket(ticketUrl: string, authHeader?: string): Promise<string | null> {
+  try {
+    const res = await fetch(ticketUrl, {
+      method: 'POST',
+      credentials: 'include',
+      headers: authHeader ? { Authorization: authHeader } : undefined
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { ticket?: string; data?: { ticket?: string } };
+    return json.ticket ?? json.data?.ticket ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function connectWebSocket(url: string, ticketUrl = '/api/v1/stream/ws-ticket', authHeader?: string) {
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
     return;
   }
   setConnectionState(lastSeq > 0 ? 'RECONNECTING' : 'CONNECTING');
+  const ticket = await acquireWsTicket(ticketUrl, authHeader);
+  if (!ticket) {
+    setConnectionState('DISCONNECTED');
+    if (!reconnectTimer) {
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connectWebSocket(url, ticketUrl, authHeader);
+      }, 2000);
+    }
+    return;
+  }
   try {
     ws = new WebSocket(url);
     ws.onopen = () => {
+      ws?.send(JSON.stringify({ type: 'auth', ticket }));
       setConnectionState('CONNECTED');
       if (lastSeq > 0) {
         ws?.send(JSON.stringify({ type: 'gap', sinceSeq: lastSeq }));
@@ -84,9 +111,9 @@ function connectWebSocket(url: string) {
   ports.add(port);
 
   port.onmessage = (msg: MessageEvent) => {
-    const data = msg.data as { type: string; url?: string; tick?: { symbol: string; price: number; bid: number; ask: number; source?: string } };
+    const data = msg.data as { type: string; url?: string; ticketUrl?: string; authHeader?: string; tick?: { symbol: string; price: number; bid: number; ask: number; source?: string } };
     if (data?.type === 'CONNECT' && data.url) {
-      connectWebSocket(data.url);
+      void connectWebSocket(data.url, data.ticketUrl, data.authHeader);
     } else if (data?.type === 'PUBLISH_TICK' && data.tick) {
       lastSeq += 1;
       const fullTick = { ...data.tick, seq: lastSeq, timestampMs: Date.now() };

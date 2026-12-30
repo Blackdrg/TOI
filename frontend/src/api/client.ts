@@ -123,7 +123,17 @@ export class FinOpsApiClient {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     }
-    return res.json() as Promise<T>;
+    const json = (await res.json()) as unknown;
+    if (
+      json !== null &&
+      typeof json === 'object' &&
+      'success' in json &&
+      'data' in json &&
+      'meta' in json
+    ) {
+      return (json as { data: T }).data;
+    }
+    return json as T;
   }
 
   verifyAuditChain(): Promise<AuditVerification> {
@@ -182,9 +192,10 @@ export class FinOpsApiClient {
     return this.request('/api/v1/reconciliation/run', { method: 'POST' });
   }
 
-  decideException(exceptionId: string, approve: boolean, note: string): Promise<ReconException> {
+  decideException(exceptionId: string, approve: boolean, note: string, mfaCode?: number): Promise<ReconException> {
     return this.request(`/api/v1/reconciliation/exceptions/${exceptionId}/decide`, {
       method: 'POST',
+      headers: mfaCode != null ? { 'X-MFA-Code': String(mfaCode) } : undefined,
       body: JSON.stringify({ approve, note })
     });
   }
