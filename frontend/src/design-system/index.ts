@@ -6,6 +6,7 @@ export * from './components/dataGrid';
 export * from './components/inputs';
 export * from './components/charts';
 export * from './components/overlays';
+export * from './components/primitives';
 
 export const COMPONENT_CATALOG: readonly string[] = [
   // Layout & Windowing (9)

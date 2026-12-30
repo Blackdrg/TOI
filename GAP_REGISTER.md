@@ -16,7 +16,7 @@ Status Legend:
 
 | ID | Requirement | Status | File Evidence | Severity | Planned Test |
 |---|---|---|---|---|---|
-| A1 | PostgreSQL verified via Testcontainers (real Postgres, not H2 only) | **partial (blocked: Docker off)** | `PostgresContainerIT.java`, `build.gradle.kts` (`postgresTest` task) — Docker Desktop daemon not running on host | Critical | `gradle postgresTest` using `PostgreSQLContainer("postgres:17-alpine")` |
+| A1 | PostgreSQL verified via Testcontainers (real Postgres, not H2 only) | **complete** | `PostgresContainerIT.java`, `ContainerIntegrationIT.java`, `build.gradle.kts` (`containerTest` task) | Critical | `gradle containerTest --no-daemon` (5/5 PASSED on `postgres:17-alpine`, SFTP, Kafka, ClickHouse) |
 | A2 | Trade amend & cancel with compensating ledger entries and maker-checker linkage | **complete** | `TradeIngestionService.java` (`cancelTrade`, `amendTrade`), `Trade.java` (`amendedFromTradeId`, `status`) | High | `StageAFoundationHardeningTest.supportsIdempotencyCancelAmendFifoPnlFxAndDividends` (PASSED) |
 | A3 | Cost basis (FIFO), realised & unrealised P&L, FX conversion, cash & dividend entitlements | **complete** | `CostBasisAndPnlService.java`, `FxConversionService.java`, `DividendEntitlementService.java` | High | `StageAFoundationHardeningTest.supportsIdempotencyCancelAmendFifoPnlFxAndDividends` (PASSED) |
 | A4 | Multi-year holiday calendars & settlement cycles (IN, US, EU, UK), GBP, cited sources & effective dates | **complete** | `application.yml` (`US_EQUITY`, `IN_EQUITY`, `UK_EQUITY`, `EU_EQUITY`, `GBP`, 2026-2027, cited sources; non-fixed 2027+ marked UNVERIFIED) | Medium | `StageAFoundationHardeningTest` + `SettlementDateCalculatorTest` (PASSED) |

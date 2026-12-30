@@ -29,6 +29,7 @@ public class TestUserBootstrap {
         Instant now = Instant.now();
         BitemporalTimestamp ts = new BitemporalTimestamp(now, now);
         seed("trader1", "change-me-trader", "TRADER", "TENANT-1", ts);
+        seed("feed_service", "change-me-feed", "FEED_SERVICE", "TENANT-1", ts);
         seed("ops_maker", "change-me-maker", "OPS_MAKER", "TENANT-1", ts);
         seed("ops_checker", "change-me-checker", "OPS_CHECKER", "TENANT-1", ts);
         seed("compliance1", "change-me-compliance", "COMPLIANCE_OFFICER", "ALL", ts);

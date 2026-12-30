@@ -159,6 +159,16 @@ public class KillSwitchService {
         return !killSwitchActive.get() && marketDataHealthy.get() && riskChecksHealthy.get();
     }
 
+    public boolean isOrderSubmissionAllowed(String tenantId) {
+        if (!isOrderSubmissionAllowed()) {
+            return false;
+        }
+        if (tenantId == null || tenantId.isBlank()) {
+            return true;
+        }
+        return !Boolean.TRUE.equals(tenantKillSwitches.get(tenantId));
+    }
+
     public Status status() {
         return new Status(killSwitchActive.get(), marketDataHealthy.get(), riskChecksHealthy.get(), isOrderSubmissionAllowed());
     }

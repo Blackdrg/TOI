@@ -26,7 +26,7 @@ public class OutboxService {
             KafkaEventPublisher kafkaPublisher,
             TenantAccessService tenantAccessService,
             @Value("${finops.connectors.outbox.max-retries:3}") int maxRetries,
-            @Value("${finops.scheduler.actor:admin1}") String schedulerActor) {
+            @Value("${finops.scheduler.actor:svc_scheduler}") String schedulerActor) {
         this.repository = repository;
         this.kafkaPublisher = kafkaPublisher;
         this.tenantAccessService = tenantAccessService;

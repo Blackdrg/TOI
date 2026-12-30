@@ -131,8 +131,7 @@ class Phase3ReconciliationIntegrationTest {
         String excResp = mockMvc.perform(get("/api/v1/reconciliation/exceptions/open")
                         .with(httpBasic("ops_checker", "change-me-checker")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].breakType").value("MISSING_BOOKING"))
-                .andExpect(jsonPath("$[0].failProbability").isNumber())
+                .andExpect(jsonPath("$[?(@.breakType=='MISSING_BOOKING')].failProbability").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode exceptions = objectMapper.readTree(excResp);

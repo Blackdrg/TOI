@@ -1,3 +1,6 @@
+server:
+  address: ${FINOPS_SERVER_ADDRESS:127.0.0.1}
+
 spring:
   application:
     name: finops-platform
@@ -25,6 +28,8 @@ management:
       show-details: when_authorized
 
 finops:
+  streaming:
+    allowed-origins: ${FINOPS_WS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   connectors:
     timeseries:
       url: ${FINOPS_CLICKHOUSE_URL:http://localhost:8123}

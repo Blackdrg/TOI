@@ -36,7 +36,7 @@ public class FixExecutionBridgeService implements FixExecutionReportListener {
             ExecutionOrderRepository orderRepository,
             OrderExecutionService executionService,
             AuditLogService auditLogService,
-            @Value("${finops.scheduler.actor:admin1}") String fixActor) {
+            @Value("${finops.scheduler.actor:svc_scheduler}") String fixActor) {
         this.orderRepository = orderRepository;
         this.executionService = executionService;
         this.auditLogService = auditLogService;

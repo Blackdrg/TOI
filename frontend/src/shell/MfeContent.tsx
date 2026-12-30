@@ -1,7 +1,26 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { FinOpsApiClient } from '../api/client';
 import type { MfeId } from './mfeRegistry';
 import { App as LegacyApp } from '../App';
+import { useMarketStream } from '../streaming/useMarketStream';
+import { ReconciliationWorkbench } from '../modules/reconciliation/ReconciliationWorkbench';
+import { RiskMatrixView } from '../modules/risk/RiskMatrixView';
+import { SurveillanceAlertsView } from '../modules/surveillance/SurveillanceAlertsView';
+import { ExecutionWorkspace } from '../modules/execution/ExecutionWorkspace';
+import { OrderBookWorkspace } from '../modules/book/OrderBookWorkspace';
+import { OrderTicketWorkspace } from '../modules/order/OrderTicketWorkspace';
+import { ApprovalsWorkspace } from '../modules/approvals/ApprovalsWorkspace';
+import { PortfolioWorkspace } from '../modules/portfolio/PortfolioWorkspace';
+import { DataQualityWorkspace } from '../modules/dataquality/DataQualityWorkspace';
+import { AuditWorkspace } from '../modules/audit/AuditWorkspace';
+import { OverviewWorkspace } from '../modules/overview/OverviewWorkspace';
+
+const QuantAnalyticsDashboard = React.lazy(() =>
+  import('../charts/QuantAnalyticsDashboard').then((m) => ({ default: m.QuantAnalyticsDashboard }))
+);
+const NotebookPane = React.lazy(() =>
+  import('../components/NotebookPane').then((m) => ({ default: m.NotebookPane }))
+);
 import {
   BreachBanner,
   DepthBar,
@@ -21,7 +40,7 @@ interface MfeContentProps {
   mfeId: MfeId;
   ticker: string;
   mfaVerified: boolean;
-  onVerifyMfa: (code: string) => void;
+  onVerifyMfa: (code: string) => void | Promise<void>;
   username?: string;
   password?: string;
 }
@@ -44,10 +63,119 @@ export const MfeContent: React.FC<MfeContentProps> = ({
 }) => {
   const [mfaCode, setMfaCode] = useState('');
   const [orderSide, setOrderSide] = useState<'BUY' | 'SELL'>('BUY');
+  const [approvals, setApprovals] = useState<Array<{ requestId: string; requestType: string; entityId: string; maker: string; status: string }>>([]);
+  const [approvalStatus, setApprovalStatus] = useState<string>('');
   const [orderQty, setOrderQty] = useState('1000');
+  const [orderLimitPrice, setOrderLimitPrice] = useState('100');
   const [eqShock, setEqShock] = useState(0);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [positions, setPositions] = useState<Array<{ id: string; symbol: string; qty: string; price: string; pnl: string; var99: string }>>([]);
+  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [positionsError, setPositionsError] = useState<string | null>(null);
+  const [killSwitchActive, setKillSwitchActive] = useState<boolean | null>(null);
+  const [auditStatus, setAuditStatus] = useState<string | null>(null);
+  const [reconExceptions, setReconExceptions] = useState<Array<{ id: string; breakType: string; owner: string; failProb: string; status: string }>>([]);
+  const [reconStatus, setReconStatus] = useState<string | null>(null);
+  const [survReport, setSurvReport] = useState<{ reportId: string; jurisdiction: string; count: number; cases: string[] } | null>(null);
+  const [survError, setSurvError] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<string | null>(null);
+  const [dqConflicts, setDqConflicts] = useState<Array<{ id: string; entity: string; field: string; status: string }>>([]);
+  const [orders, setOrders] = useState<Array<{ id: string; symbol: string; side: string; qty: string; price: string; state: string }>>([]);
+  const stream = useMarketStream([ticker]);
   const apiClient = useMemo(() => (username ? new FinOpsApiClient(username, password ?? '') : null), [username, password]);
+
+  React.useEffect(() => {
+    if (!apiClient) return;
+    if ((mfeId as string) === 'PORT') {
+      setPositionsLoading(true);
+      setPositionsError(null);
+      apiClient
+        .getPositions()
+        .then((rows) => {
+          setPositions(
+            rows.map((r, idx) => ({
+              id: `${r.accountId}-${r.instrumentId}-${idx}`,
+              symbol: r.instrumentId,
+              qty: r.netQuantity.toLocaleString(),
+              price: 'â€”',
+              pnl: r.netCashImpact.toLocaleString(),
+              var99: 'â€”',
+            }))
+          );
+        })
+        .catch((err: unknown) => {
+          setPositionsError(err instanceof Error ? err.message : 'Failed to load positions');
+        })
+        .finally(() => setPositionsLoading(false));
+    } else if (mfeId === 'AUDIT') {
+      apiClient
+        .getKillSwitchStatus()
+        .then((ks) => setKillSwitchActive(ks.killSwitchActive))
+        .catch(() => setKillSwitchActive(null));
+      apiClient
+        .verifyAuditChain()
+        .then((v) => setAuditStatus(`${v.valid ? 'VALID' : 'BROKEN'} Â· ${v.totalEvents} events Â· ${v.message}`))
+        .catch((err: unknown) => setAuditStatus(err instanceof Error ? err.message : 'Audit check failed'));
+    } else if (mfeId === 'RECONCILIATION') {
+      apiClient
+        .getOpenExceptions()
+        .then((rows) =>
+          setReconExceptions(
+            rows.map((r) => ({
+              id: r.exceptionId,
+              breakType: r.breakType,
+              owner: r.owner,
+              failProb: `${(r.failProbability * 100).toFixed(1)}%`,
+              status: r.status,
+            }))
+          )
+        )
+        .catch((err: unknown) => setReconStatus(err instanceof Error ? err.message : 'Failed to load exceptions'));
+    } else if (mfeId === 'SURVEILLANCE') {
+      setSurvError(null);
+      apiClient
+        .getRegulatoryReport('SEC', new Date(Date.now() - 7 * 86400_000).toISOString(), new Date().toISOString())
+        .then((r) =>
+          setSurvReport({
+            reportId: r.reportId,
+            jurisdiction: r.jurisdiction,
+            count: r.reportableCaseCount,
+            cases: r.caseIds,
+          })
+        )
+        .catch((err: unknown) => setSurvError(err instanceof Error ? err.message : 'Failed to load surveillance report'));
+    } else if (mfeId === 'DATAQUALITY') {
+      apiClient
+        .getOpenConflicts()
+        .then((rows) =>
+          setDqConflicts(
+            rows.map((r) => ({
+              id: r.conflictId,
+              entity: `${r.entityType}:${r.entityId}`,
+              field: r.fieldName,
+              status: r.status,
+            }))
+          )
+        )
+        .catch(() => setDqConflicts([]));
+    } else if (mfeId === 'EXECUTION') {
+      apiClient
+        .getOrders()
+        .then((rows) =>
+          setOrders(
+            rows.map((r) => ({
+              id: r.orderId,
+              symbol: r.instrumentId,
+              side: r.side,
+              qty: r.quantity.toLocaleString(),
+              price: `$${r.limitPrice.toLocaleString()}`,
+              state: r.state,
+            }))
+          )
+        )
+        .catch(() => setOrders([]));
+    }
+  }, [apiClient, mfeId]);
 
   const columns: GridColumn<(typeof SAMPLE_POSITIONS)[0]>[] = useMemo(
     () => [
@@ -61,258 +189,46 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   );
 
   if (mfeId === 'RISK') {
-    const sim = runWhatIfSimulation(
-      [{ symbol: ticker, marketValue: 1_730_250, beta: 1.42, baseVar99: 18400 }],
-      { equityShockPct: eqShock, volShockPct: Math.abs(eqShock) * 2, ratesShockBps: 0 },
-      75000
-    );
+    return <RiskMatrixView apiClient={apiClient} ticker={ticker} />;
+  }
+  if ((mfeId as string) === 'EXECUTION') {
     return (
-      <div className="fin-mfe-body" data-testid={`mfe-risk-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-risk">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
-        {eqShock !== 0 && <SimulationWaterMark active />}
-        <div className="fin-mfe-kpis">
-          <span>
-            {ticker} VaR(99%): <strong className="fin-tabular">-${sim.stressedVar99.toLocaleString()}</strong>
-          </span>
-          <span>
-            Stressed P&L: <strong className="fin-tabular">${sim.stressedPnl.toLocaleString()}</strong>
-          </span>
-          <span>
-            Delta: <strong className="fin-tabular">+0.68</strong>
-          </span>
-        </div>
-        <ShockSlider label="Eq Shock %" value={eqShock} min={-20} max={20} onChange={setEqShock} />
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.runWhatIf({
-              symbol: ticker,
-              marketValue: 1_730_250,
-              beta: 1.42,
-              baseVar99: 18400,
-              equityShockPct: eqShock,
-              volShockPct: Math.abs(eqShock) * 2,
-              maxVar99Limit: 75000,
-            });
-            setLiveStatus(`LIVE WHAT-IF: VaR99=$${res.stressedVar99} P&L=$${res.stressedPnl} (${res.breached ? 'BREACH' : 'OK'})`);
-          }}
-        >
-          Run Live What-If
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-        <VarWaterfall
-          items={[
-            { label: 'Eq', value: -12400 },
-            { label: 'Vol', value: -4200 },
-            { label: 'Rates', value: 1800 },
-            { label: 'Net', value: -14800 },
-          ]}
-        />
-        <SparklineChart values={[132, 134, 133, 136, 138, 137, 138.42]} />
-      </div>
+      <ExecutionWorkspace
+        apiClient={apiClient}
+        ticker={ticker}
+        killSwitchActive={Boolean(killSwitchActive)}
+        onKillSwitchChange={(active) => setKillSwitchActive(active)}
+      />
     );
   }
-
-  if (mfeId === 'PORT') {
+  if ((mfeId as string) === 'BOOK') {
+    return <OrderBookWorkspace ticker={ticker} connectionState={stream.connectionState} tick={stream.ticks[ticker]} />;
+  }
+  if ((mfeId as string) === 'ORDER') {
     return (
-      <div className="fin-mfe-body" data-testid={`mfe-port-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-port">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
-        <HighDensityGrid
-          rows={SAMPLE_POSITIONS}
-          columns={columns}
-          rowHeight={26}
-          viewportHeight={180}
-        />
-      </div>
+      <OrderTicketWorkspace
+        apiClient={apiClient}
+        ticker={ticker}
+        livePrice={stream.ticks[ticker]?.price ?? 0}
+        mfaVerified={mfaVerified}
+        onVerifyMfa={onVerifyMfa}
+      />
     );
   }
-
-  if (mfeId === 'ORDER') {
-    const guardrail = evaluatePreTradeGuardrails({
-      symbol: ticker,
-      side: orderSide,
-      qty: Number(orderQty) || 0,
-      limitPrice: 138.42,
-      referencePrice: 138.42,
-      mfaVerified,
-      killSwitchActive: false,
-    });
-    return (
-      <div className="fin-mfe-body" data-testid={`mfe-order-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-order">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
-        <div className="fin-order-ticket">
-          <div className="fin-order-row">
-            <strong>{ticker}</strong>
-            <button
-              type="button"
-              className={`fin-btn ${orderSide === 'BUY' ? 'fin-btn-buy' : ''}`}
-              onClick={() => setOrderSide('BUY')}
-            >
-              BUY
-            </button>
-            <button
-              type="button"
-              className={`fin-btn ${orderSide === 'SELL' ? 'fin-btn-sell' : ''}`}
-              onClick={() => setOrderSide('SELL')}
-            >
-              SELL
-            </button>
-            <input
-              aria-label="Order Quantity"
-              className="fin-input fin-tabular"
-              value={orderQty}
-              onChange={(e) => setOrderQty(e.target.value)}
-            />
-          </div>
-          {!mfaVerified ? (
-            <div className="fin-mfa-box">
-              <span>Step-Up TOTP MFA required for execution:</span>
-              <MfaCodeInput
-                value={mfaCode}
-                onChange={(val) => {
-                  setMfaCode(val);
-                  if (val.length === 6) onVerifyMfa(val);
-                }}
-              />
-            </div>
-          ) : (
-            <div className="fin-mfa-ok">
-              {guardrail.allowed
-                ? `MFA Verified · Ready to route ${orderSide} ${orderQty} ${ticker} ($${guardrail.notional.toLocaleString()})`
-                : guardrail.reasons[0]}
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  if ((mfeId as string) === 'APPROVALS') {
+    return <ApprovalsWorkspace apiClient={apiClient} />;
   }
-
-  if (mfeId === 'BOOK') {
-    return (
-      <div className="fin-mfe-body" data-testid={`mfe-book-${ticker}`}>
-        <div className="fin-sim-banner" data-testid="sim-banner-book">
-          SIMULATED · {new Date().toISOString()} · CONN: LOCAL_SIMULATION
-        </div>
-        <DepthBar bidSize={4200} askSize={3100} />
-        <DepthBar bidSize={2800} askSize={5400} />
-        <DepthBar bidSize={6100} askSize={1900} />
-      </div>
-    );
+  if (mfeId === 'PORT' || mfeId === 'LEDGER') {
+    return <PortfolioWorkspace apiClient={apiClient} mode={mfeId} ticker={ticker} />;
   }
-
-  if (mfeId === 'AUDIT') {
-    return (
-      <div className="fin-mfe-body" data-testid={`mfe-audit-${ticker}`}>
-        <KillSwitchBadge active={false} />
-        <BreachBanner metric="Desk VaR" value="$18,400" limit="$50,000" />
-      </div>
-    );
+  if ((mfeId as string) === 'DATAQUALITY') {
+    return <DataQualityWorkspace apiClient={apiClient} />;
   }
-
-  if (
-    mfeId === 'OVERVIEW' ||
-    mfeId === 'LEDGER' ||
-    mfeId === 'DATAQUALITY' ||
-    mfeId === 'RECONCILIATION' ||
-    mfeId === 'RISK_OPS' ||
-    mfeId === 'SURVEILLANCE' ||
-    mfeId === 'EXECUTION' ||
-    mfeId === 'APPROVALS' ||
-    mfeId === 'NOTEBOOK'
-  ) {
-    return (
-      <div className="fin-mfe-body" data-testid={`mfe-${mfeId.toLowerCase()}`}>
-        <LegacyApp />
-      </div>
-    );
+  if ((mfeId as string) === 'AUDIT') {
+    return <AuditWorkspace apiClient={apiClient} ticker={ticker} killSwitchActive={Boolean(killSwitchActive)} />;
   }
-
-  if (mfeId === 'REBAL') {
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-rebal">
-        <h4>Portfolio Rebalance &amp; Optimizer ({ticker})</h4>
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.runRebalance([{ symbol: ticker, marketValue: 100000, targetWeight: 0.25 }]);
-            setLiveStatus(`LIVE REBAL Total=$${res.totalValue} (${res.trades[0]?.action ?? 'HOLD'})`);
-          }}
-        >
-          Run Live Rebalance
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-      </div>
-    );
-  }
-
-  if (mfeId === 'RFQ') {
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-rfq">
-        <h4>Request for Quote · {ticker}</h4>
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.requestRfq(ticker, 100, 'BUY', 138.42);
-            setLiveStatus(`LIVE RFQ ${res.rfqId} · ${res.status} @ ${res.dealerQuote}`);
-          }}
-        >
-          Solicit Live RFQ
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-      </div>
-    );
-  }
-
-  if (mfeId === 'CHAT') {
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-chat">
-        <h4>Encrypted IB Chat (AES-256-GCM · Audited)</h4>
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const res = await apiClient.sendChat('DESK-EQ-1', `Ping ${ticker}`);
-            setLiveStatus(`SENT ${res.messageId} (${res.ciphertext.slice(0, 12)}...)`);
-          }}
-        >
-          Send Encrypted Ping
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-      </div>
-    );
-  }
-
-  if (mfeId === 'NEWS') {
-    return (
-      <div className="fin-mfe-body" data-testid="mfe-news">
-        <h4>Aggregated News Wire &amp; Screener · {ticker}</h4>
-        <button
-          type="button"
-          className="fin-btn"
-          onClick={async () => {
-            if (!apiClient) return;
-            const items = await apiClient.getNews(ticker);
-            setLiveStatus(items[0] ? `${items[0].source}: ${items[0].headline}` : 'No news');
-          }}
-        >
-          Fetch Live Wire
-        </button>
-        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
-      </div>
-    );
+  if ((mfeId as string) === 'OVERVIEW') {
+    return <OverviewWorkspace apiClient={apiClient} connectionState={stream.connectionState} killSwitchActive={Boolean(killSwitchActive)} />;
   }
 
   // LEGACY sandboxed view
@@ -322,7 +238,7 @@ export const MfeContent: React.FC<MfeContentProps> = ({
         title={`Legacy ${ticker}`}
         sandbox="allow-scripts"
         className="fin-legacy-frame"
-        srcDoc={`<html><body style="margin:8px;font-family:monospace;background:#0b0e14;color:#cbd5e1;"><div>SANDBOXED LEGACY VIEW · ${ticker}</div></body></html>`}
+        srcDoc={`<html><body style="margin:8px;font-family:monospace;background:#0b0e14;color:#cbd5e1;"><div>SANDBOXED LEGACY VIEW Â· ${ticker}</div></body></html>`}
       />
     </div>
   );

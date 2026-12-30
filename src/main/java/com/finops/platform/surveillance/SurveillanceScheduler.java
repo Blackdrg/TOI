@@ -21,7 +21,7 @@ public class SurveillanceScheduler {
             SurveillanceService surveillanceService,
             @Value("${finops.surveillance.market-close-utc:21:00:00}") String marketCloseUtc,
             @Value("${finops.surveillance.unusual-volume-z:3.0}") double unusualVolumeZThreshold,
-            @Value("${finops.scheduler.actor:admin1}") String schedulerActor) {
+            @Value("${finops.scheduler.actor:svc_scheduler}") String schedulerActor) {
         this.surveillanceService = surveillanceService;
         this.marketCloseUtc = LocalTime.parse(marketCloseUtc);
         this.unusualVolumeZThreshold = unusualVolumeZThreshold;

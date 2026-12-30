@@ -6,9 +6,6 @@
 | `GET` | `/api/v1/auth/me` | `AUTHENTICATED` | No | No |
 | `POST` | `/api/v1/auth/change-password` | `AUTHENTICATED` | No | No |
 | `POST` | `/api/v1/auth/mfa/confirm` | `AUTHENTICATED` | No | No |
-| `POST` | `/api/v1/auth/webauthn/challenge` | `AUTHENTICATED` | No | No |
-| `POST` | `/api/v1/webhooks` | `ADMIN` | No | No |
-| `GET` | `/api/v1/webhooks` | `ADMIN`, `COMPLIANCE_OFFICER` | No | No |
 | `GET` | `/api/v1/audit` | `ADMIN`, `COMPLIANCE_OFFICER`, `OPS_CHECKER` | No | No |
 | `GET` | `/api/v1/audit/verify` | `ADMIN`, `COMPLIANCE_OFFICER`, `OPS_CHECKER` | No | No |
 | `POST` | `/api/v1/users` | `ADMIN` | No | Yes |
@@ -45,8 +42,6 @@
 | `POST` | `/api/v1/risk/options/price` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/risk/options/implied-vol` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/risk/backtest` | `TRADER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
-| `POST` | `/api/v1/risk/what-if` | `TRADER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
-| `POST` | `/api/v1/risk/rebalance` | `TRADER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/risk/overrides/request` | `TRADER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes | No |
 | `POST` | `/api/v1/risk/overrides/{requestId}/approve` | `COMPLIANCE_OFFICER`, `ADMIN` | Yes | Yes |
 | `POST` | `/api/v1/surveillance/rules` | `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
@@ -64,9 +59,18 @@
 | `GET` | `/api/v1/stream/snapshot` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `POST` | `/api/v1/stream/publish` | `TRADER`, `OPS_MAKER`, `ADMIN` | No | No |
 | `GET/POST/PUT` | `/api/v1/workspace/**` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | Yes (per user) | No |
-| `POST` | `/api/v1/desk/rfq` | `TRADER`, `OPS_MAKER`, `ADMIN` | No | No |
-| `GET` | `/api/v1/desk/rfq` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
-| `POST` | `/api/v1/desk/chat` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
-| `GET` | `/api/v1/desk/news` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
-| `POST` | `/api/v1/desk/nav` | `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
 | `GET` | `/ws/stream` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/execution/rfq` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/execution/rfq` | `TRADER`, `OPS_MAKER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/referencedata/screener` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/risk/rebalance` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/risk/what-if` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/chat/send` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/chat/messages` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/news` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/risk/fixed-income/analytics` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/referencedata/corporate-actions/split` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/ledger/nav` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `POST` | `/api/v1/webhooks/register` | `OPS_MAKER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/webhooks` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |
+| `GET` | `/api/v1/kb/search` | `TRADER`, `OPS_MAKER`, `OPS_CHECKER`, `COMPLIANCE_OFFICER`, `ADMIN` | No | No |

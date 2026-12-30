@@ -15,6 +15,7 @@ import {
 import { parseCommand } from './commandParser';
 import { getMfeByMnemonic, MFE_REGISTRY, type MfeId } from './mfeRegistry';
 import { MfeContent } from './MfeContent';
+import { ToiSidebar } from './ToiSidebar';
 import {
   broadcastFdc3Context,
   closeActiveTabInPanel,
@@ -84,7 +85,14 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
       setAuthUser({ ...me, password: loginPass });
       setLoginPass('');
     } catch (err) {
-      setLoginError(err instanceof Error ? err.message : 'Authentication failed.');
+      const msg = err instanceof Error ? err.message : 'Authentication failed.';
+      if (msg.includes('429')) {
+        setLoginError('Account temporarily locked due to too many failed attempts. Please wait before retrying.');
+      } else if (msg.includes('401')) {
+        setLoginError('Invalid username or password.');
+      } else {
+        setLoginError(msg);
+      }
     }
   };
 
@@ -331,7 +339,44 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
             </button>
           </div>
         </ToolbarStrip>
-        <div className={`fin-panel-grid fin-layout-${state.layoutMode}`} data-testid="panel-grid">
+        <div className="fin-workspace-shell">
+          <ToiSidebar
+            onSelectItem={(item) => {
+              setState((prev) => ({
+                ...prev,
+                panels: openTabInPanel(prev.panels, prev.activePanelId, item.mfeId, 'NVDA'),
+              }));
+            }}
+          />
+          <aside className="fin-left-rail" aria-label="Module Navigation">
+            {(
+              [
+                ['OVERVIEW', 'Overview'],
+                ['EXECUTION', 'Execution'],
+                ['ORDER', 'Order Ticket'],
+                ['BOOK', 'Order Book'],
+                ['PORT', 'Portfolio'],
+                ['LEDGER', 'Ledger'],
+                ['RISK', 'Risk & VaR'],
+                ['RECONCILIATION', 'Reconciliation'],
+                ['SURVEILLANCE', 'Surveillance'],
+                ['APPROVALS', 'Approvals'],
+                ['DATAQUALITY', 'Data Quality'],
+                ['AUDIT', 'Audit'],
+                ['QUANT', 'Quant'],
+              ] as const
+            ).map(([mfe, label]) => (
+              <button
+                key={mfe}
+                type="button"
+                className={`fin-rail-btn ${state.panels.find((p) => p.id === state.activePanelId)?.tabs.find((t) => t.id === state.panels.find((p2) => p2.id === state.activePanelId)?.activeTabId)?.mfeId === mfe ? 'active' : ''}`}
+                onClick={() => executeCommand(`OVERVIEW ${mfe}`)}
+              >
+                {label}
+              </button>
+            ))}
+          </aside>
+          <div className={`fin-panel-grid fin-layout-${state.layoutMode}`} data-testid="panel-grid" style={{ flex: 1 }}>
           {visiblePanels.map((panel) => {
             const activeTab = panel.tabs.find((t) => t.id === panel.activeTabId) ?? panel.tabs[0];
             const isActive = panel.id === state.activePanelId;
@@ -364,7 +409,16 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                         }}
                       >
                         {panel.fdc3Channel !== 'none' ? (
-                          <Fdc3ChannelDot channel={panel.fdc3Channel} />
+                          <span
+                            aria-hidden="true"
+                            style={{
+                              display: 'inline-block',
+                              width: 9,
+                              height: 9,
+                              borderRadius: '50%',
+                              background: `var(--fin-fdc3-${panel.fdc3Channel})`,
+                            }}
+                          />
                         ) : (
                           <span>○</span>
                         )}
@@ -394,7 +448,13 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                     mfeId={activeTab.mfeId as MfeId}
                     ticker={activeTab.contextTicker}
                     mfaVerified={state.mfaVerified}
-                    onVerifyMfa={() => setState((p) => ({ ...p, mfaVerified: true }))}
+                    onVerifyMfa={async (code: string) => {
+                      const parsed = Number(code);
+                      if (!Number.isInteger(parsed) || code.length !== 6) return;
+                      const client = new FinOpsApiClient(authUser.username, authUser.password);
+                      await client.confirmMfa(parsed);
+                      setState((p) => ({ ...p, mfaVerified: true }));
+                    }}
                     username={authUser.username}
                     password={authUser.password}
                   />
@@ -402,6 +462,7 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
               </div>
             );
           })}
+          </div>
         </div>
 
         {state.launchpadOpen && (

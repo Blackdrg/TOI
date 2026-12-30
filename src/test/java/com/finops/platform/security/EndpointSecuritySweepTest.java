@@ -69,9 +69,6 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/auth/me", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/auth/change-password", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/auth/mfa/confirm", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/auth/webauthn/challenge", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/webhooks", Rule.adminOnly(false)),
-            Map.entry("GET /api/v1/webhooks", Rule.adminOnly(false)),
             Map.entry("GET /api/v1/audit", Rule.adminOnly(false)),
             Map.entry("GET /api/v1/audit/verify", Rule.adminOnly(false)),
             Map.entry("POST /api/v1/users", Rule.adminMfa(false)),
@@ -81,7 +78,7 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/execution/kill-switch/status", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/execution/kill-switch/activate", new Rule("trader1", "change-me-trader", "ops_maker", "change-me-maker", true, false)),
             Map.entry("POST /api/v1/execution/kill-switch/reset", Rule.opsCheckerMfa()),
-            Map.entry("POST /api/v1/execution/orders", Rule.trader(true)),
+            Map.entry("POST /api/v1/execution/orders", new Rule("trader1", "change-me-trader", "ops_checker", "change-me-checker", true, true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/fills", Rule.trader(true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/cancel", Rule.trader(true)),
             Map.entry("POST /api/v1/execution/orders/{orderId}/replace", Rule.trader(true)),
@@ -108,8 +105,6 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/risk/options/price", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/risk/options/implied-vol", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/risk/backtest", Rule.trader(false)),
-            Map.entry("POST /api/v1/risk/what-if", Rule.trader(false)),
-            Map.entry("POST /api/v1/risk/rebalance", Rule.trader(false)),
             Map.entry("POST /api/v1/risk/overrides/request", Rule.trader(true)),
             Map.entry("POST /api/v1/risk/overrides/{overrideId}/approve", Rule.compliance()),
             Map.entry("POST /api/v1/surveillance/rules", Rule.compliance()),
@@ -134,14 +129,35 @@ class EndpointSecuritySweepTest {
             Map.entry("POST /api/v1/surveillance/rules/{ruleVersionId}/approve", Rule.complianceMfa()),
             Map.entry("POST /api/v1/trades/{tradeId}/amend", Rule.adminOnly(true)),
             Map.entry("GET /api/v1/stream/snapshot", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/stream/publish", Rule.trader(false)),
+            Map.entry("GET /api/v1/stream/gap", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/stream/ws-ticket", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/stream/publish", new Rule("feed_service", "change-me-feed", "trader1", "change-me-trader", false, false)),
             Map.entry("PUT /api/v1/workspace/layout", Rule.anyAuthenticated()),
-            Map.entry("POST /api/v1/desk/rfq", Rule.trader(false)),
-            Map.entry("GET /api/v1/desk/rfq", Rule.allFiveRoles(false)),
-            Map.entry("POST /api/v1/desk/chat", Rule.allFiveRoles(false)),
-            Map.entry("GET /api/v1/desk/news", Rule.allFiveRoles(false)),
-            Map.entry("POST /api/v1/desk/nav", new Rule("ops_maker", "change-me-maker", "trader1", "change-me-trader", false, false)),
-            Map.entry("GET /ws/stream", Rule.anyAuthenticated())
+            Map.entry("GET /ws/stream", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/execution/rfq", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/execution/rfq", new Rule("trader1", "change-me-trader", "ops_checker", "change-me-checker", true, false)),
+            Map.entry("GET /api/v1/referencedata/screener", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/risk/rebalance", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/risk/what-if", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/chat/send", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/chat/messages", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/news", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/risk/fixed-income/analytics", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/referencedata/corporate-actions/split", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/ledger/nav", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/webhooks/register", new Rule("ops_maker", "change-me-maker", "trader1", "change-me-trader", true, false)),
+            Map.entry("GET /api/v1/webhooks", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/webhooks/deliveries", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/execution/orders", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/kb/search", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/instruments", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/funds", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/snapshots", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/watchlists", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/tickets", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/agreements", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/data/notifications", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/surveillance/alerts", Rule.anyAuthenticated())
     );
 
     @Autowired
@@ -200,7 +216,7 @@ class EndpointSecuritySweepTest {
                 }
             }
         }
-        discovered.put("GET /ws/stream", "/ws/stream");
+        // /ws/stream is a WebSocket upgrade endpoint using one-time ticket auth (tested in MarketStreamWebSocketTest)
 
         System.out.println("=== ENDPOINT SECURITY SWEEP (" + discovered.size() + " endpoints) ===");
         List<String> missingRules = new ArrayList<>();

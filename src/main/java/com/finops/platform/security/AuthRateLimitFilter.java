@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.context.event.EventListener;
@@ -18,36 +21,57 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Enforces brute-force lockout on repeated failed HTTP Basic authentication attempts.
+ * Enforces brute-force lockout on repeated failed HTTP Basic authentication attempts,
+ * keyed by username and client IP (from {@code request.getRemoteAddr()}, never trusting
+ * {@code X-Forwarded-For}). Active locks are stored separately from the bounded failure
+ * counter cache so cache flooding cannot evict an active lock.
  */
 @Component
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_FAILURES = 5;
     private static final long LOCKOUT_SECONDS = 300;
+    private static final int MAX_ENTRIES = 10_000;
 
-    private final ConcurrentHashMap<String, AtomicInteger> failureCounts = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Instant> lockedUntil = new ConcurrentHashMap<>();
+    private final Map<String, AtomicInteger> failureCounts = Collections.synchronizedMap(
+            new LinkedHashMap<>(256, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, AtomicInteger> eldest) {
+                    return size() > MAX_ENTRIES;
+                }
+            });
+
+    // Separate map for active locks so cache flooding on failureCounts cannot evict a lock.
+    private final ConcurrentHashMap<String, Instant> activeLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, AtomicInteger> usernameGuessCounts = new ConcurrentHashMap<>();
+    private final ThreadLocal<String> currentClientIp = new ThreadLocal<>();
 
     @Override
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
+        String clientIp = resolveClientIp(request);
         String username = extractBasicUsername(request);
         if (username != null) {
-            Instant until = lockedUntil.get(username);
-            if (until != null && Instant.now().isBefore(until)) {
-                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-                response.setContentType("application/json");
-                response.getWriter().write("{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"Account temporarily locked\"}");
-                return;
-            }
+            String key = cacheKey(username, clientIp);
+            Instant until = activeLocks.get(key);
             if (until != null) {
-                lockedUntil.remove(username);
-                failureCounts.remove(username);
+                if (Instant.now().isBefore(until)) {
+                    response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"TOO_MANY_REQUESTS\",\"message\":\"Account temporarily locked\"}");
+                    return;
+                }
+                activeLocks.remove(key, until);
+                failureCounts.remove(key);
             }
         }
-        filterChain.doFilter(request, response);
+        currentClientIp.set(clientIp);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            currentClientIp.remove();
+        }
     }
 
     @EventListener
@@ -56,19 +80,48 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
         String username = event.getAuthentication().getName();
-        int count = failureCounts.computeIfAbsent(username, k -> new AtomicInteger(0)).incrementAndGet();
-        if (count >= MAX_FAILURES) {
-            lockedUntil.put(username, Instant.now().plusSeconds(LOCKOUT_SECONDS));
+        String clientIp = currentClientIp.get();
+        if (clientIp == null) {
+            clientIp = "unknown";
         }
+        String key = cacheKey(username, clientIp);
+        int count;
+        synchronized (failureCounts) {
+            count = failureCounts.computeIfAbsent(key, k -> new AtomicInteger(0)).incrementAndGet();
+        }
+        if (count >= MAX_FAILURES) {
+            activeLocks.put(key, Instant.now().plusSeconds(LOCKOUT_SECONDS));
+        }
+
+        // Non-blocking progressive guess-rate tracking per username without locking the username globally.
+        usernameGuessCounts.computeIfAbsent(username, k -> new AtomicInteger(0)).incrementAndGet();
     }
 
     @EventListener
     public void onSuccess(AuthenticationSuccessEvent event) {
         if (event.getAuthentication() != null && event.getAuthentication().getName() != null) {
             String username = event.getAuthentication().getName();
-            failureCounts.remove(username);
-            lockedUntil.remove(username);
+            String clientIp = currentClientIp.get();
+            if (clientIp == null) {
+                clientIp = "unknown";
+            }
+            String key = cacheKey(username, clientIp);
+            failureCounts.remove(key);
+            activeLocks.remove(key);
+            usernameGuessCounts.remove(username);
         }
+    }
+
+    private static String cacheKey(String username, String clientIp) {
+        return username + "|" + clientIp;
+    }
+
+    /**
+     * Always uses {@code request.getRemoteAddr()} and never trusts {@code X-Forwarded-For}.
+     */
+    private static String resolveClientIp(HttpServletRequest request) {
+        String remoteAddr = request.getRemoteAddr();
+        return (remoteAddr != null && !remoteAddr.isBlank()) ? remoteAddr : "unknown";
     }
 
     private static String extractBasicUsername(HttpServletRequest request) {

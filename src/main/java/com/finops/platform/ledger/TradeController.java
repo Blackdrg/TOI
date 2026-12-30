@@ -77,28 +77,6 @@ public class TradeController {
                 actor);
     }
 
-    @PostMapping("/trades/{tradeId}/cancel")
-    @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
-    public Trade cancelTrade(
-            @PathVariable String tradeId,
-            @RequestBody(required = false) Map<String, String> body,
-            Principal principal) {
-        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
-        throw new org.springframework.security.access.AccessDeniedException(
-                "Direct trade cancel is blocked; submit a TRADE_CANCEL request via /api/v1/approvals");
-    }
-
-    @PostMapping("/trades/{tradeId}/amend")
-    @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
-    public Trade amendTrade(
-            @PathVariable String tradeId,
-            @Valid @RequestBody RecordTradeRequest request,
-            Principal principal) {
-        tenantAccessService.requireUser(principal != null ? principal.getName() : null);
-        throw new org.springframework.security.access.AccessDeniedException(
-                "Direct trade amend is blocked; submit a TRADE_AMEND request via /api/v1/approvals");
-    }
-
     @GetMapping("/trades/{tradeId}")
     @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'OPS_CHECKER', 'COMPLIANCE_OFFICER', 'ADMIN')")
     public List<Trade> getTradeHistory(@PathVariable String tradeId, Principal principal) {

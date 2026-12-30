@@ -79,6 +79,7 @@ class Phase6ExecutionIntegrationTest {
         // 1. Price band violation (>5% away from referencePrice 100.00) -> REJECTED
         mockMvc.perform(post("/api/v1/execution/orders")
                         .with(httpBasic("trader1", "change-me-trader"))
+                        .header("X-MFA-Code", testMfaHelper.ensureEnrolledAndGetCode("trader1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -102,6 +103,7 @@ class Phase6ExecutionIntegrationTest {
         // 2. Valid order -> OPEN, then partial fill -> PARTIALLY_FILLED with implementation shortfall in bps
         String openResp = mockMvc.perform(post("/api/v1/execution/orders")
                         .with(httpBasic("trader1", "change-me-trader"))
+                        .header("X-MFA-Code", testMfaHelper.ensureEnrolledAndGetCode("trader1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -143,6 +145,7 @@ class Phase6ExecutionIntegrationTest {
 
         mockMvc.perform(post("/api/v1/execution/orders")
                         .with(httpBasic("trader1", "change-me-trader"))
+                        .header("X-MFA-Code", testMfaHelper.ensureEnrolledAndGetCode("trader1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
