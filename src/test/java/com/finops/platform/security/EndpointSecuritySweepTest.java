@@ -157,7 +157,7 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/data/tickets", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/data/agreements", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/data/notifications", Rule.anyAuthenticated()),
-            Map.entry("GET /api/v1/surveillance/alerts", Rule.anyAuthenticated())
+            Map.entry("GET /api/v1/surveillance/alerts", Rule.compliance())
     );
 
     @Autowired

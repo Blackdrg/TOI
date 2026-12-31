@@ -39,7 +39,7 @@ export interface ShellState {
 
 export function createInitialShellState(): ShellState {
   return {
-    layoutMode: '2x2',
+    layoutMode: '1x1',
     theme: 'obsidian',
     density: 'compact',
     activePanelId: 'panel-1',

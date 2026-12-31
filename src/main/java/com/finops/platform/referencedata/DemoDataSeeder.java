@@ -6,6 +6,7 @@ import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
  * agreements, notifications, and fundamentals on a fresh install.
  */
 @Component
+@Profile("demo")
 public class DemoDataSeeder {
 
     private final JdbcTemplate jdbc;
@@ -83,5 +85,15 @@ public class DemoDataSeeder {
                 "INSERT INTO research_fundamentals (instrument_id, pe_ratio, market_cap, dividend_yield, short_interest_pct, insider_net_shares, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 "INST-NVDA", new BigDecimal("48.5000"), new BigDecimal("3200000000000.00"),
                 new BigDecimal("0.000300"), new BigDecimal("0.012500"), 15000L, now);
+
+        Integer caseCount = jdbc.queryForObject("SELECT COUNT(*) FROM surveillance_cases", Integer.class);
+        if (caseCount == null || caseCount == 0) {
+            jdbc.update(
+                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, status, event_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "CASE-DEMO-1", "INSIDER_DEALING", "RULE-DEMO-1", "ACC-DEMO-1", "NVDA", "trader1", "HIGH", "{\"summary\":\"Cross-account self-trade pattern detected\"}", "OPEN", now, "TENANT-1", "compliance1");
+            jdbc.update(
+                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, status, event_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "CASE-DEMO-2", "SPOOFING", "RULE-DEMO-2", "ACC-DEMO-1", "AAPL", "trader1", "CRITICAL", "{\"summary\":\"Rapid order-cancel layering near best bid\"}", "OPEN", Timestamp.from(Instant.now().minusSeconds(300)), "TENANT-1", "compliance1");
+        }
     }
 }

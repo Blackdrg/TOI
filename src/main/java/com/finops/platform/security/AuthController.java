@@ -25,19 +25,47 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final AesGcmEncryptionService encryptionService;
     private final UserManagementService userManagementService;
+    private final ShortLivedTokenService tokenService;
 
     public AuthController(
             TenantAccessService tenantAccessService,
             PlatformUserRepository userRepository,
             PasswordEncoder passwordEncoder,
             AesGcmEncryptionService encryptionService,
-            UserManagementService userManagementService) {
+            UserManagementService userManagementService,
+            ShortLivedTokenService tokenService) {
         this.tenantAccessService = tenantAccessService;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.encryptionService = encryptionService;
         this.userManagementService = userManagementService;
+        this.tokenService = tokenService;
     }
+
+    @PostMapping("/login")
+    public Map<String, Object> login(@Valid @RequestBody LoginRequest req) {
+        PlatformUser user = tenantAccessService.requireUser(req.username());
+        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+            throw new AccessDeniedException("Invalid username or password.");
+        }
+        String token = tokenService.issueToken(user.getUsername());
+        List<String> roles = Arrays.stream(user.getRoles().split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        return Map.of(
+                "token", token,
+                "expiresInSeconds", tokenService.getTtlSeconds(),
+                "username", user.getUsername(),
+                "roles", roles,
+                "tenantId", user.getTenantId(),
+                "mfaEnrolled", user.isMfaEnabled(),
+                "passwordChangeRequired", user.isPasswordChangeRequired(),
+                "mfaSecretConfirmed", user.isMfaSecretShown()
+        );
+    }
+
+    public record LoginRequest(@NotBlank String username, @NotBlank String password) {}
 
     @GetMapping("/me")
     public Map<String, Object> me(Principal principal) {

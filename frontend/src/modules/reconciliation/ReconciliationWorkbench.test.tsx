@@ -19,7 +19,7 @@ describe('Screen 02: ReconciliationWorkbench', () => {
 
     // Recalculate NAV
     fireEvent.click(screen.getByRole('button', { name: 'Recalculate NAV' }));
-    expect(screen.getByText(/NAV recalculated: \$33\.50/)).toBeInTheDocument();
+    expect(screen.getByText(/No data: fund assets, liabilities, and shares are not loaded/i)).toBeInTheDocument();
 
     // Hide & Show Details
     fireEvent.click(screen.getByRole('button', { name: 'Hide Details' }));

@@ -1,8 +1,10 @@
 package com.finops.platform.referencedata;
 
+import com.finops.platform.security.PlatformUser;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,36 +41,68 @@ public class ReferenceDataQueryController {
     }
 
     @GetMapping("/funds")
-    public List<Map<String, Object>> listFunds() {
-        return jdbc.queryForList("SELECT * FROM portfolio_funds ORDER BY fund_id");
+    public List<Map<String, Object>> listFunds(@AuthenticationPrincipal PlatformUser user) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return jdbc.queryForList("SELECT * FROM portfolio_funds ORDER BY fund_id");
+        }
+        return jdbc.queryForList("SELECT * FROM portfolio_funds WHERE tenant_id = ? ORDER BY fund_id", tenantId);
     }
 
     @GetMapping("/snapshots")
-    public List<Map<String, Object>> listSnapshots(@RequestParam(defaultValue = "FUND-CORE") String fundId) {
+    public List<Map<String, Object>> listSnapshots(
+            @AuthenticationPrincipal PlatformUser user,
+            @RequestParam(defaultValue = "FUND-CORE") String fundId) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return jdbc.queryForList(
+                    "SELECT * FROM portfolio_daily_snapshots WHERE fund_id = ? ORDER BY snapshot_date ASC",
+                    fundId);
+        }
         return jdbc.queryForList(
-                "SELECT * FROM portfolio_daily_snapshots WHERE fund_id = ? ORDER BY snapshot_date ASC",
-                fundId);
+                "SELECT s.* FROM portfolio_daily_snapshots s JOIN portfolio_funds f ON s.fund_id = f.fund_id WHERE s.fund_id = ? AND f.tenant_id = ? ORDER BY s.snapshot_date ASC",
+                fundId, tenantId);
     }
 
     @GetMapping("/watchlists")
-    public List<Map<String, Object>> listWatchlists() {
-        return jdbc.queryForList("SELECT * FROM watchlists ORDER BY id");
+    public List<Map<String, Object>> listWatchlists(@AuthenticationPrincipal PlatformUser user) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return jdbc.queryForList("SELECT * FROM watchlists ORDER BY id");
+        }
+        return jdbc.queryForList("SELECT * FROM watchlists WHERE tenant_id = ? ORDER BY id", tenantId);
     }
 
     @GetMapping("/tickets")
-    public List<Map<String, Object>> listTickets(@RequestParam(defaultValue = "") String status) {
+    public List<Map<String, Object>> listTickets(
+            @AuthenticationPrincipal PlatformUser user,
+            @RequestParam(defaultValue = "") String status) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return status.isBlank()
+                    ? jdbc.queryForList("SELECT * FROM workflow_tickets ORDER BY created_at DESC")
+                    : jdbc.queryForList("SELECT * FROM workflow_tickets WHERE status = ? ORDER BY created_at DESC", status);
+        }
         return status.isBlank()
-                ? jdbc.queryForList("SELECT * FROM workflow_tickets ORDER BY created_at DESC")
-                : jdbc.queryForList("SELECT * FROM workflow_tickets WHERE status = ? ORDER BY created_at DESC", status);
+                ? jdbc.queryForList("SELECT * FROM workflow_tickets WHERE tenant_id = ? ORDER BY created_at DESC", tenantId)
+                : jdbc.queryForList("SELECT * FROM workflow_tickets WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC", tenantId, status);
     }
 
     @GetMapping("/agreements")
-    public List<Map<String, Object>> listAgreements() {
-        return jdbc.queryForList("SELECT * FROM workflow_agreements ORDER BY agreement_id");
+    public List<Map<String, Object>> listAgreements(@AuthenticationPrincipal PlatformUser user) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return jdbc.queryForList("SELECT * FROM workflow_agreements ORDER BY agreement_id");
+        }
+        return jdbc.queryForList("SELECT * FROM workflow_agreements WHERE tenant_id = ? ORDER BY agreement_id", tenantId);
     }
 
     @GetMapping("/notifications")
-    public List<Map<String, Object>> listNotifications() {
-        return jdbc.queryForList("SELECT * FROM workflow_notifications ORDER BY created_at DESC");
+    public List<Map<String, Object>> listNotifications(@AuthenticationPrincipal PlatformUser user) {
+        String tenantId = user != null ? user.getTenantId() : "DEFAULT";
+        if ("ALL".equalsIgnoreCase(tenantId)) {
+            return jdbc.queryForList("SELECT * FROM workflow_notifications ORDER BY created_at DESC");
+        }
+        return jdbc.queryForList("SELECT * FROM workflow_notifications WHERE tenant_id = ? ORDER BY created_at DESC", tenantId);
     }
 }

@@ -19,7 +19,6 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     label: 'Dashboard',
     items: [
       { id: 'overview', label: 'Overview', path: '/overview', mfeId: 'OVERVIEW' },
-      { id: 'widgets', label: 'My widgets', path: '/widgets', mfeId: 'OVERVIEW' },
     ],
   },
   {
@@ -38,10 +37,7 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     label: 'Portfolio',
     items: [
       { id: 'portfolios', label: 'Portfolios', path: '/portfolio/portfolios', mfeId: 'PORT' },
-      { id: 'watchlists', label: 'Watchlists', path: '/portfolio/watchlists', mfeId: 'PORT' },
-      { id: 'rebalance', label: 'Rebalance', path: '/portfolio/rebalance', mfeId: 'PORT' },
-      { id: 'simulate', label: 'Simulate trade', path: '/portfolio/simulate', mfeId: 'PORT' },
-      { id: 'strategies', label: 'Strategies', path: '/portfolio/strategies', mfeId: 'PORT' },
+      { id: 'rebalance', label: 'Rebalance', path: '/portfolio/rebalance', mfeId: 'REBAL' },
     ],
   },
   {
@@ -49,11 +45,7 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     label: 'Risk',
     items: [
       { id: 'var', label: 'VaR', path: '/risk/var', mfeId: 'RISK' },
-      { id: 'risk-matrix', label: 'Risk matrix', path: '/risk/matrix', mfeId: 'RISK' },
-      { id: 'risk-model', label: 'Risk model', path: '/risk/model', mfeId: 'RISK' },
-      { id: 'stress', label: 'Stress', path: '/risk/stress', mfeId: 'RISK' },
-      { id: 'what-if', label: 'What-if', path: '/risk/what-if', mfeId: 'RISK' },
-      { id: 'liquidity', label: 'Liquidity', path: '/risk/liquidity', mfeId: 'RISK' },
+      { id: 'risk-ops', label: 'Risk Ops', path: '/risk/ops', mfeId: 'RISK_OPS' },
     ],
   },
   {
@@ -61,12 +53,9 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     label: 'Operations',
     items: [
       { id: 'reconciliation', label: 'Reconciliation', path: '/ops/reconciliation', mfeId: 'RECONCILIATION' },
-      { id: 'settlement', label: 'Settlement', path: '/ops/settlement', mfeId: 'RECONCILIATION' },
       { id: 'approvals', label: 'Approvals', path: '/ops/approvals', mfeId: 'APPROVALS' },
       { id: 'data-quality', label: 'Data quality', path: '/ops/data-quality', mfeId: 'DATAQUALITY' },
       { id: 'ledger', label: 'Ledger', path: '/ops/ledger', mfeId: 'LEDGER' },
-      { id: 'agreements', label: 'Agreements', path: '/ops/agreements', mfeId: 'LEDGER' },
-      { id: 'tickets', label: 'Tickets', path: '/ops/tickets', mfeId: 'LEDGER' },
     ],
   },
   {
@@ -74,20 +63,17 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     label: 'Compliance',
     items: [
       { id: 'alerts', label: 'Alerts', path: '/compliance/alerts', mfeId: 'SURVEILLANCE' },
-      { id: 'designer', label: 'Investigation designer', path: '/compliance/designer', mfeId: 'SURVEILLANCE' },
       { id: 'audit', label: 'Audit', path: '/compliance/audit', mfeId: 'AUDIT' },
-      { id: 'reports', label: 'Reports', path: '/compliance/reports', mfeId: 'AUDIT' },
     ],
   },
   {
     id: 'research',
     label: 'Research',
     items: [
-      { id: 'stock-profile', label: 'Stock profile', path: '/research/profile', mfeId: 'QUANT' },
-      { id: 'screeners', label: 'Screeners', path: '/research/screeners', mfeId: 'PORT' },
-      { id: 'market-intel', label: 'Market intelligence', path: '/research/intel', mfeId: 'OVERVIEW' },
+      { id: 'research-ws', label: 'Research', path: '/research/workspace', mfeId: 'RESEARCH' },
       { id: 'notebook', label: 'Notebook', path: '/research/notebook', mfeId: 'NOTEBOOK' },
-      { id: 'blog', label: 'Blog', path: '/research/blog', mfeId: 'OVERVIEW' },
+      { id: 'chat', label: 'IB Chat', path: '/research/chat', mfeId: 'CHAT' },
+      { id: 'news', label: 'News wire', path: '/research/news', mfeId: 'NEWS' },
     ],
   },
 ];

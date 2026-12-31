@@ -18,7 +18,8 @@ export type MfeId =
   | 'REBAL'
   | 'RFQ'
   | 'CHAT'
-  | 'NEWS';
+  | 'NEWS'
+  | 'RESEARCH';
 
 export interface MfeDescriptor {
   id: MfeId;
@@ -190,6 +191,14 @@ export const MFE_REGISTRY: MfeDescriptor[] = [
     category: 'Analytics',
     shortcut: 'Ctrl+Alt+N',
     description: 'Aggregated market news wire, fundamentals, and equity screener.',
+  },
+  {
+    id: 'RESEARCH',
+    mnemonic: 'RESEARCH',
+    title: 'Research Workspace',
+    category: 'Analytics',
+    shortcut: 'Ctrl+Alt+R',
+    description: 'Instrument screener, company profile, agreements, tickets, and AI research.',
   },
 ];
 

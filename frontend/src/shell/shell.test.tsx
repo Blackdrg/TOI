@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { parseCommand } from './commandParser';
 import {
   broadcastFdc3Context,
@@ -55,12 +56,13 @@ describe('Stage 3: Shell & MFE', () => {
 
   it('renders 4 panels and toggles Launchpad & App Launcher', () => {
     render(
-      <TerminalShellApp
-        initialAuthUser={{ username: 'test-user', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: false, password: '' }}
-      />
+      <MemoryRouter>
+        <TerminalShellApp
+          initialAuthUser={{ username: 'test-user', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: false, token: 'test-token' }}
+        />
+      </MemoryRouter>
     );
     expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
-    expect(screen.getByTestId('shell-panel-panel-4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('LPAD (Alt+0)'));
     expect(screen.getByTestId('launchpad-overlay')).toBeInTheDocument();
@@ -70,7 +72,7 @@ describe('Stage 3: Shell & MFE', () => {
   });
 
   it('requires sign-in before rendering terminal, shows /auth/me in footer, and signs out cleanly', async () => {
-    render(<TerminalShellApp />);
+    render(<MemoryRouter><TerminalShellApp /></MemoryRouter>);
     expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
     expect(screen.queryByTestId('shell-panel-panel-1')).not.toBeInTheDocument();
 
@@ -84,7 +86,7 @@ describe('Stage 3: Shell & MFE', () => {
 
     fetchMock.mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true }),
+        JSON.stringify({ token: 'test-token', expiresInSeconds: 900, username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
     );
@@ -93,7 +95,7 @@ describe('Stage 3: Shell & MFE', () => {
 
     expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
     expect(screen.getByText(/USER: trader1 · ROLES: TRADER · TENANT: TENANT-1 · MFA: ENROLLED/)).toBeInTheDocument();
-    expect(screen.getByTestId('mfe-port-NVDA')).toBeInTheDocument();
+    expect(screen.getByTestId('toi-sidebar')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
     expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
@@ -103,9 +105,11 @@ describe('Stage 3: Shell & MFE', () => {
   it('locks session on 15-minute inactivity timeout', () => {
     vi.useFakeTimers();
     render(
-      <TerminalShellApp
-        initialAuthUser={{ username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true, password: 'secret' }}
-      />
+      <MemoryRouter>
+        <TerminalShellApp
+          initialAuthUser={{ username: 'trader1', roles: ['TRADER'], tenantId: 'TENANT-1', mfaEnrolled: true, token: 'test-token' }}
+        />
+      </MemoryRouter>
     );
     expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
     act(() => {
@@ -120,7 +124,7 @@ describe('Stage 3: Shell & MFE', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ username: 'real_admin', roles: ['ADMIN'], tenantId: 'ALL', mfaEnrolled: true, passwordChangeRequired: true }),
+          JSON.stringify({ token: 'test-token', expiresInSeconds: 900, username: 'real_admin', roles: ['ADMIN'], tenantId: 'ALL', mfaEnrolled: true, passwordChangeRequired: true }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         )
       )
@@ -135,7 +139,7 @@ describe('Stage 3: Shell & MFE', () => {
         new Response(JSON.stringify({ status: 'MFA_CONFIRMED', mfaSecretConfirmed: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       );
 
-    render(<TerminalShellApp />);
+    render(<MemoryRouter><TerminalShellApp /></MemoryRouter>);
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'real_admin' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'StrongAdmin!2026#' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));

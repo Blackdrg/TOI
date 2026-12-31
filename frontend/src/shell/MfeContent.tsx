@@ -14,6 +14,7 @@ import { PortfolioWorkspace } from '../modules/portfolio/PortfolioWorkspace';
 import { DataQualityWorkspace } from '../modules/dataquality/DataQualityWorkspace';
 import { AuditWorkspace } from '../modules/audit/AuditWorkspace';
 import { OverviewWorkspace } from '../modules/overview/OverviewWorkspace';
+import { ResearchWorkspace } from '../modules/research/ResearchWorkspace';
 
 const QuantAnalyticsDashboard = React.lazy(() =>
   import('../charts/QuantAnalyticsDashboard').then((m) => ({ default: m.QuantAnalyticsDashboard }))
@@ -229,6 +230,120 @@ export const MfeContent: React.FC<MfeContentProps> = ({
   }
   if ((mfeId as string) === 'OVERVIEW') {
     return <OverviewWorkspace apiClient={apiClient} connectionState={stream.connectionState} killSwitchActive={Boolean(killSwitchActive)} />;
+  }
+  if ((mfeId as string) === 'SURVEILLANCE') {
+    return <SurveillanceAlertsView apiClient={apiClient} />;
+  }
+  if ((mfeId as string) === 'RECONCILIATION') {
+    return <ReconciliationWorkbench apiClient={apiClient} username={username} />;
+  }
+  if ((mfeId as string) === 'RESEARCH') {
+    return <ResearchWorkspace apiClient={apiClient} ticker={ticker} />;
+  }
+  if ((mfeId as string) === 'QUANT') {
+    return (
+      <div className="fin-mfe-body" data-testid={`mfe-quant-${ticker}`}>
+        <React.Suspense fallback={<div className="fin-mfe-kpis">Loading Quant Analytics...</div>}>
+          <QuantAnalyticsDashboard />
+        </React.Suspense>
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'NOTEBOOK') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-notebook">
+        {!apiClient ? (
+          <div className="fin-sim-banner">DISCONNECTED · Sign in to use Notebook</div>
+        ) : (
+          <React.Suspense fallback={<div className="fin-mfe-kpis">Loading Notebook...</div>}>
+            <NotebookPane client={() => apiClient} activeTicker={ticker} onError={(msg) => setLiveStatus(msg)} />
+          </React.Suspense>
+        )}
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'RISK_OPS') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-risk_ops">
+        <div className="fin-mfe-kpis">
+          <span>Risk &amp; Margin Operations · {ticker}</span>
+        </div>
+        {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to run stress tests and VaR</div>}
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'REBAL') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-rebal">
+        <h4>Portfolio Rebalance &amp; Optimizer ({ticker})</h4>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={() => setLiveStatus('NOT CONFIGURED: Rebalance optimizer requires an external portfolio service')}
+        >
+          Run Live Rebalance
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'RFQ') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-rfq">
+        <h4>Request for Quote · {ticker}</h4>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.requestRfq(ticker, 100, 'BUY', 138.42);
+            setLiveStatus(`LIVE RFQ ${res.rfqId} · ${res.status} @ ${res.dealerQuote}`);
+          }}
+        >
+          Solicit Live RFQ
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'CHAT') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-chat">
+        <h4>Encrypted IB Chat (AES-256-GCM · Audited)</h4>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const res = await apiClient.sendChat('DESK-EQ-1', `Ping ${ticker}`);
+            setLiveStatus(`SENT ${res.messageId} (${res.ciphertext.slice(0, 12)}...)`);
+          }}
+        >
+          Send Encrypted Ping
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
+  }
+  if ((mfeId as string) === 'NEWS') {
+    return (
+      <div className="fin-mfe-body" data-testid="mfe-news">
+        <h4>Aggregated News Wire &amp; Screener · {ticker}</h4>
+        <button
+          type="button"
+          className="fin-btn"
+          onClick={async () => {
+            if (!apiClient) return;
+            const items = await apiClient.getNews(ticker);
+            setLiveStatus(items[0] ? `${items[0].source}: ${items[0].headline}` : 'No news');
+          }}
+        >
+          Fetch Live Wire
+        </button>
+        {liveStatus && <div className="fin-mfe-kpis"><span>{liveStatus}</span></div>}
+      </div>
+    );
   }
 
   // LEGACY sandboxed view

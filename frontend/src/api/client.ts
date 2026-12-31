@@ -106,8 +106,32 @@ export function buildCsv(headers: string[], rows: Array<Array<string | number | 
 export class FinOpsApiClient {
   private readonly authHeader: string;
 
-  constructor(username: string, password: string) {
-    this.authHeader = 'Basic ' + btoa(`${username}:${password}`);
+  constructor(tokenOrUsername: string, password?: string) {
+    if (password !== undefined && password !== '') {
+      this.authHeader = 'Basic ' + btoa(`${tokenOrUsername}:${password}`);
+    } else {
+      this.authHeader = `Bearer ${tokenOrUsername}`;
+    }
+  }
+
+  static async login(
+    username: string,
+    password: string
+  ): Promise<{ client: FinOpsApiClient; auth: AuthMe & { token: string; expiresInSeconds: number } }> {
+    const baseUrl = (import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ?? '';
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    const data = (await res.json()) as AuthMe & { token: string; expiresInSeconds: number };
+    return {
+      client: new FinOpsApiClient(data.token),
+      auth: data,
+    };
   }
 
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -256,8 +280,13 @@ export class FinOpsApiClient {
     return this.request(`/api/v1/surveillance/reports?${q.toString()}`);
   }
 
-  submitOrder(payload: Record<string, unknown>): Promise<ExecutionOrder> {
-    return this.request('/api/v1/execution/orders', { method: 'POST', body: JSON.stringify(payload) });
+  submitOrder(payload: Record<string, unknown>, mfaCode?: string | number): Promise<ExecutionOrder> {
+    const code = mfaCode ?? payload.mfaCode;
+    return this.request('/api/v1/execution/orders', {
+      method: 'POST',
+      headers: code != null && String(code).trim() !== '' ? { 'X-MFA-Code': String(code) } : undefined,
+      body: JSON.stringify(payload),
+    });
   }
 
   getKillSwitchStatus(): Promise<KillSwitchStatus> {
@@ -273,11 +302,48 @@ export class FinOpsApiClient {
     return this.request<PositionView[]>(`/api/v1/ledger/positions${qs}`);
   }
 
-  activateKillSwitch(reason: string): Promise<{ killSwitchActive: boolean; cancelledOrders: number }> {
+  activateKillSwitch(reason: string, mfaCode?: string | number): Promise<{ killSwitchActive: boolean; cancelledOrders: number }> {
     return this.request('/api/v1/execution/kill-switch/activate', {
       method: 'POST',
+      headers: mfaCode != null && String(mfaCode).trim() !== '' ? { 'X-MFA-Code': String(mfaCode) } : undefined,
       body: JSON.stringify({ reason })
     });
+  }
+
+  getInstruments(): Promise<{ items?: Array<Record<string, unknown>> }> {
+    return this.request('/api/v1/data/instruments');
+  }
+
+  getFunds(): Promise<Array<{
+    fund_id: string;
+    name: string;
+    nav: number;
+    total_assets: number;
+    total_liabilities: number;
+    shares_outstanding: number;
+    benchmark: string;
+    currency: string;
+  }>> {
+    return this.request('/api/v1/data/funds');
+  }
+
+  getSurveillanceAlerts(params: {
+    status: string;
+    severity: string;
+    assignee: string;
+    instrumentType: string;
+    page: number;
+    size: number;
+  }): Promise<{ items?: Array<Record<string, unknown>>; total?: number }> {
+    const q = new URLSearchParams({
+      status: params.status,
+      severity: params.severity,
+      assignee: params.assignee,
+      instrumentType: params.instrumentType,
+      page: String(params.page),
+      size: String(params.size),
+    });
+    return this.request(`/api/v1/surveillance/alerts?${q.toString()}`);
   }
 
   cancelOrder(orderId: string, reason: string): Promise<ExecutionOrder> {

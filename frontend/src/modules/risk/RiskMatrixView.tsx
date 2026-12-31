@@ -78,10 +78,10 @@ export const RiskMatrixView: React.FC<Props> = ({ apiClient, ticker }) => {
       </div>
 
       <div className="toi-meta-strip" style={{ marginTop: 6 }}>
-        <div><div className="toi-meta-label">Sharpe</div><div className="toi-meta-value fin-tabular">1.84</div></div>
-        <div><div className="toi-meta-label">Alpha</div><div className="toi-meta-value fin-tabular">+2.40%</div></div>
-        <div><div className="toi-meta-label">Beta</div><div className="toi-meta-value fin-tabular">1.12</div></div>
-        <div><div className="toi-meta-label">Volatility</div><div className="toi-meta-value fin-tabular">14.2%</div></div>
+        <div><div className="toi-meta-label">Sharpe</div><div className="toi-meta-value fin-tabular">No data</div></div>
+        <div><div className="toi-meta-label">Alpha</div><div className="toi-meta-value fin-tabular">No data</div></div>
+        <div><div className="toi-meta-label">Beta</div><div className="toi-meta-value fin-tabular">No data</div></div>
+        <div><div className="toi-meta-label">Volatility</div><div className="toi-meta-value fin-tabular">No data</div></div>
         <div><div className="toi-meta-label">Factor Split</div><div className="toi-meta-value fin-tabular">Mkt 58% · Ind 18% · Style 14% · Spec 10%</div></div>
       </div>
 
@@ -100,8 +100,8 @@ export const RiskMatrixView: React.FC<Props> = ({ apiClient, ticker }) => {
           <tbody>
             <tr style={{ borderBottom: '1px solid var(--fin-border-subtle)' }}>
               <td style={{ padding: '4px 8px' }}>Equities ({ticker})</td>
-              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{varRun ? `$${Math.round(varRun.varAmount * 0.65).toLocaleString()}` : '—'}</td>
-              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{varRun ? `$${Math.round(varRun.varAmount * 0.62).toLocaleString()}` : '—'}</td>
+              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>No data</td>
+              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>No data</td>
               <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>65%</td>
               <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>$75,000</td>
             </tr>
@@ -115,7 +115,7 @@ export const RiskMatrixView: React.FC<Props> = ({ apiClient, ticker }) => {
             <tr style={{ fontWeight: 700, background: 'var(--surface-elevated)' }}>
               <td style={{ padding: '4px 8px' }}>Portfolio Total</td>
               <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{varRun ? `$${varRun.varAmount.toLocaleString()}` : '—'}</td>
-              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{varRun ? `$${Math.round(varRun.varAmount * 0.96).toLocaleString()}` : '—'}</td>
+              <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>No data</td>
               <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>100%</td>
               <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>$75,000</td>
             </tr>
@@ -134,7 +134,7 @@ export const RiskMatrixView: React.FC<Props> = ({ apiClient, ticker }) => {
           </div>
           <div>
             <div className="toi-meta-label">DELTA-GAMMA VAR</div>
-            <div className="toi-kpi-large">{varRun ? `$${Math.round(varRun.varAmount * 0.96).toLocaleString()}` : '—'}</div>
+            <div className="toi-kpi-large">No data</div>
           </div>
           <div>
             <div className="toi-meta-label">EXPECTED SHORTFALL</div>

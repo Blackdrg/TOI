@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FinOpsApiClient, type RegulatoryReport } from '../../api/client';
-import { DrawerPane, Pill } from '../../design-system';
+import { DrawerPane, FilterControlsBar, KpiTile, Pill } from '../../design-system';
 import '../modules.css';
 
 interface Props {
@@ -81,10 +81,16 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
           new Date(Date.now() - 7 * 86400_000).toISOString(),
           new Date().toISOString()
         ),
-        fetch(
-          `/api/v1/surveillance/alerts?status=${encodeURIComponent(statusFilter)}&severity=${encodeURIComponent(severityFilter)}&assignee=${encodeURIComponent(assigneeFilter)}&instrumentType=${encodeURIComponent(instrumentFilter)}&page=${page}&size=${pageSize}`,
-          { credentials: 'include' }
-        ).then((res) => (res.ok ? res.json() : { items: [], total: 0 })),
+        apiClient
+          .getSurveillanceAlerts({
+            status: statusFilter,
+            severity: severityFilter,
+            assignee: assigneeFilter,
+            instrumentType: instrumentFilter,
+            page,
+            size: pageSize,
+          })
+          .catch(() => ({ items: [], total: 0 })),
       ]);
       setReport(r);
       const items = (alertsRes.items ?? []) as Array<Record<string, unknown>>;
@@ -93,10 +99,10 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
           id: String(row.case_id ?? row.id ?? idx),
           alertId: `#${String(row.case_id ?? 1500 - idx)}`,
           timestamp: String(row.created_at ?? r.generatedAt ?? new Date().toISOString()),
-          alertType: String(row.alert_type ?? ALL_ALERT_TYPES[idx % ALL_ALERT_TYPES.length]),
-          instrument: String(row.instrument_id ?? 'AAPL'),
-          trader: String(row.trader_id ?? 'TRADER_001'),
-          severity: (String(row.severity ?? 'HIGH').toUpperCase() as SurveillanceAlertRow['severity']),
+          alertType: String(row.alert_type ?? '—'),
+          instrument: String(row.instrument_id ?? '—'),
+          trader: String(row.trader_id ?? '—'),
+          severity: (String(row.severity ?? 'LOW').toUpperCase() as SurveillanceAlertRow['severity']),
           status: (String(row.status ?? 'OPEN').toUpperCase() as SurveillanceAlertRow['status']),
           assignee: String(row.assignee ?? 'compliance1'),
           closingDate: String(row.closing_date ?? '—'),
@@ -243,8 +249,21 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
 
         {subView === 'alerts' && (
           <>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <KpiTile label="Total Alerts" value={displayTotal} />
+              <KpiTile label="Jurisdiction" value={jurisdiction} />
+              <KpiTile label="Page" value={page + 1} />
+            </div>
             {/* 5 Filter Controls */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+            <FilterControlsBar
+              onReset={() => {
+                setStatusFilter('');
+                setSeverityFilter('');
+                setAssigneeFilter('');
+                setInstrumentFilter('');
+                setDateRangeFilter('');
+              }}
+            >
               <select aria-label="Alert Status" className="fin-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="OPEN">OPEN</option>
@@ -282,7 +301,7 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
                 value={dateRangeFilter}
                 onChange={(e) => setDateRangeFilter(e.target.value)}
               />
-            </div>
+            </FilterControlsBar>
 
             {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view live surveillance alerts</div>}
             {error && <div className="fin-mfe-kpis"><span>{error}</span></div>}

@@ -1,0 +1,2 @@
+ALTER TABLE surveillance_cases ADD COLUMN IF NOT EXISTS assignee VARCHAR(64);
+ALTER TABLE surveillance_cases ADD COLUMN IF NOT EXISTS closing_date TIMESTAMP WITH TIME ZONE;

@@ -101,7 +101,7 @@ export function PortfolioWorkspace({ apiClient, mode, ticker }: PortfolioWorkspa
             <button
               type="button"
               className="fin-btn fin-btn-buy"
-              onClick={() => setSimResult(`Simulated +${simQty} ${ticker} — projected weight delta +${(Number(simQty || 0) * 0.01).toFixed(2)}% (ledger unchanged)`)}
+              onClick={() => setSimResult(`No data: simulated weight delta for +${simQty} ${ticker} requires portfolio valuation`)}
             >
               Simulate Buy
             </button>

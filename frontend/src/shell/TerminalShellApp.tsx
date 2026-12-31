@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { FinOpsApiClient, type AuthMe } from '../api/client';
+import { AppRoutes, ROUTE_PATHS } from '../app/routes';
 import {
   AppLauncherGrid,
   CarouselTabBar,
@@ -14,8 +16,8 @@ import {
 } from '../design-system';
 import { parseCommand } from './commandParser';
 import { getMfeByMnemonic, MFE_REGISTRY, type MfeId } from './mfeRegistry';
-import { MfeContent } from './MfeContent';
 import { ToiSidebar } from './ToiSidebar';
+import { TOI_NAV_GROUPS } from './navigationConfig';
 import {
   broadcastFdc3Context,
   closeActiveTabInPanel,
@@ -31,12 +33,31 @@ import './shell.css';
 const FDC3_CHANNELS: Fdc3Channel[] = ['red', 'green', 'blue', 'amber', 'none'];
 
 export interface TerminalShellAppProps {
-  initialAuthUser?: AuthMe & { password?: string };
+  initialAuthUser?: AuthMe & { token?: string; password?: string };
 }
 
+const MFE_TO_ROUTE: Partial<Record<MfeId, string>> = {
+  OVERVIEW: ROUTE_PATHS.overview,
+  SURVEILLANCE: ROUTE_PATHS.surveillance,
+  RECONCILIATION: ROUTE_PATHS.reconciliation,
+  RISK: ROUTE_PATHS.riskVar,
+  RISK_OPS: ROUTE_PATHS.riskMatrix,
+  EXECUTION: ROUTE_PATHS.execution,
+  PORT: ROUTE_PATHS.portfolio,
+  QUANT: ROUTE_PATHS.quant,
+  BOOK: ROUTE_PATHS.book,
+  ORDER: ROUTE_PATHS.order,
+  APPROVALS: ROUTE_PATHS.approvals,
+  DATAQUALITY: ROUTE_PATHS.dataQuality,
+  AUDIT: ROUTE_PATHS.audit,
+  RESEARCH: ROUTE_PATHS.research,
+  NOTEBOOK: ROUTE_PATHS.notebook,
+};
+
 export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthUser }) => {
-  const [authUser, setAuthUser] = useState<(AuthMe & { password: string }) | null>(
-    initialAuthUser ? { ...initialAuthUser, password: initialAuthUser.password ?? '' } : null
+  const navigate = useNavigate();
+  const [authUser, setAuthUser] = useState<(AuthMe & { token: string }) | null>(
+    initialAuthUser ? { ...initialAuthUser, token: initialAuthUser.token ?? initialAuthUser.password ?? '' } : null
   );
   const [loginUser, setLoginUser] = useState('');
   const [loginPass, setLoginPass] = useState('');
@@ -80,9 +101,8 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
     }
     setLoginError(null);
     try {
-      const client = new FinOpsApiClient(loginUser.trim(), loginPass);
-      const me = await client.getAuthMe();
-      setAuthUser({ ...me, password: loginPass });
+      const { auth } = await FinOpsApiClient.login(loginUser.trim(), loginPass);
+      setAuthUser(auth);
       setLoginPass('');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
@@ -199,7 +219,13 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
     return (
       <div className="fin-shell-root" data-theme={state.theme} data-density={state.density} data-testid="terminal-auth-gate">
         <form className="fin-login-card" onSubmit={handleSignIn} style={{ maxWidth: 360, margin: '10vh auto', padding: 24 }}>
-          <h2>FINOPS TERMINAL · SIGN IN</h2>
+          <div style={{ fontSize: 11, letterSpacing: '0.1em', color: 'var(--accent-primary)', fontWeight: 700, marginBottom: 4 }}>
+            TOI · INSTITUTIONAL PLATFORM
+          </div>
+          <h2 style={{ margin: '0 0 6px 0' }}>Sign In</h2>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 14 }}>
+            Front-to-back trading, risk, reconciliation, and compliance.
+          </div>
           {loginError && <div role="alert" style={{ color: '#ef4444', marginBottom: 8 }}>{loginError}</div>}
           <input
             aria-label="Username"
@@ -342,40 +368,15 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
         <div className="fin-workspace-shell">
           <ToiSidebar
             onSelectItem={(item) => {
+              if (window.location.pathname !== item.path) {
+                window.history.pushState({}, '', item.path);
+              }
               setState((prev) => ({
                 ...prev,
                 panels: openTabInPanel(prev.panels, prev.activePanelId, item.mfeId, 'NVDA'),
               }));
             }}
           />
-          <aside className="fin-left-rail" aria-label="Module Navigation">
-            {(
-              [
-                ['OVERVIEW', 'Overview'],
-                ['EXECUTION', 'Execution'],
-                ['ORDER', 'Order Ticket'],
-                ['BOOK', 'Order Book'],
-                ['PORT', 'Portfolio'],
-                ['LEDGER', 'Ledger'],
-                ['RISK', 'Risk & VaR'],
-                ['RECONCILIATION', 'Reconciliation'],
-                ['SURVEILLANCE', 'Surveillance'],
-                ['APPROVALS', 'Approvals'],
-                ['DATAQUALITY', 'Data Quality'],
-                ['AUDIT', 'Audit'],
-                ['QUANT', 'Quant'],
-              ] as const
-            ).map(([mfe, label]) => (
-              <button
-                key={mfe}
-                type="button"
-                className={`fin-rail-btn ${state.panels.find((p) => p.id === state.activePanelId)?.tabs.find((t) => t.id === state.panels.find((p2) => p2.id === state.activePanelId)?.activeTabId)?.mfeId === mfe ? 'active' : ''}`}
-                onClick={() => executeCommand(`OVERVIEW ${mfe}`)}
-              >
-                {label}
-              </button>
-            ))}
-          </aside>
           <div className={`fin-panel-grid fin-layout-${state.layoutMode}`} data-testid="panel-grid" style={{ flex: 1 }}>
           {visiblePanels.map((panel) => {
             const activeTab = panel.tabs.find((t) => t.id === panel.activeTabId) ?? panel.tabs[0];
@@ -444,19 +445,18 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                       })
                     }
                   />
-                  <MfeContent
-                    mfeId={activeTab.mfeId as MfeId}
+                  <AppRoutes
+                    apiClient={new FinOpsApiClient(authUser.token)}
+                    username={authUser.username}
                     ticker={activeTab.contextTicker}
                     mfaVerified={state.mfaVerified}
                     onVerifyMfa={async (code: string) => {
                       const parsed = Number(code);
                       if (!Number.isInteger(parsed) || code.length !== 6) return;
-                      const client = new FinOpsApiClient(authUser.username, authUser.password);
+                      const client = new FinOpsApiClient(authUser.token);
                       await client.confirmMfa(parsed);
                       setState((p) => ({ ...p, mfaVerified: true }));
                     }}
-                    username={authUser.username}
-                    password={authUser.password}
                   />
                 </PanelFrame>
               </div>

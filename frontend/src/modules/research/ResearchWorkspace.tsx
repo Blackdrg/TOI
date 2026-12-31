@@ -25,8 +25,9 @@ export function ResearchWorkspace({ apiClient, ticker }: ResearchWorkspaceProps)
 
   useEffect(() => {
     if (!apiClient) return;
-    void fetch('/api/v1/data/instruments', { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : { items: [] }))
+    void apiClient
+      .getInstruments()
+      .catch(() => ({ items: [] as Array<Record<string, unknown>> }))
       .then((data: { items?: Array<Record<string, unknown>> }) => {
         const rows = (data.items ?? []).map((item, idx) => ({
           id: String(item.instrument_id ?? idx),
@@ -81,14 +82,14 @@ export function ResearchWorkspace({ apiClient, ticker }: ResearchWorkspaceProps)
       )}
 
       {tab === 'agreements' && (
-        <div style={{ fontSize: 12, padding: 8 }}>
-          <Pill label="AGR-2026-01 · Goldman Sachs Prime · ISDA_CSA · ACTIVE" tone="positive" />
+        <div style={{ fontSize: 12, padding: 8, color: 'var(--text-muted)' }}>
+          No data
         </div>
       )}
 
       {tab === 'tickets' && (
-        <div style={{ fontSize: 12, padding: 8 }}>
-          <Pill label="TKT-1001 · Verify custodian cash break on FUND-CORE · HIGH" tone="warning" />
+        <div style={{ fontSize: 12, padding: 8, color: 'var(--text-muted)' }}>
+          No data
         </div>
       )}
 
