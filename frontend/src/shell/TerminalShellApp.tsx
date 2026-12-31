@@ -260,7 +260,7 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                 e.preventDefault();
                 setLoginError(null);
                 try {
-                  const client = new FinOpsApiClient(authUser.username, authUser.password);
+                  const client = new FinOpsApiClient(authUser.token);
                   await client.confirmMfa(Number(mfaConfirmCode));
                   setOnceMfaSecret(null);
                   setMfaConfirmCode('');
@@ -286,9 +286,10 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
                 e.preventDefault();
                 setLoginError(null);
                 try {
-                  const client = new FinOpsApiClient(authUser.username, authUser.password);
-                  const res = await client.changePassword(authUser.password, newPassword);
-                  setAuthUser({ ...authUser, password: newPassword, passwordChangeRequired: false });
+                  const client = new FinOpsApiClient(authUser.token);
+                  const res = await client.changePassword(loginPass, newPassword);
+                  setAuthUser({ ...authUser, passwordChangeRequired: false });
+                  setLoginPass('');
                   setNewPassword('');
                   if (res.mfaSecret) setOnceMfaSecret(res.mfaSecret);
                 } catch (err) {

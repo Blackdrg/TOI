@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "tsc -b && vitest run",
     "preview": "vite preview",
     "codegen:api": "npx openapi-typescript http://127.0.0.1:8080/v3/api-docs -o src/api/generated/schema.ts"
   },
