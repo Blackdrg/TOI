@@ -23,6 +23,9 @@ const QuantAnalyticsDashboard = React.lazy(() =>
 const NotebookPane = React.lazy(() =>
   import('../components/NotebookPane').then((m) => ({ default: m.NotebookPane }))
 );
+const GalleryPage = React.lazy(() =>
+  import('../ui/GalleryPage').then((m) => ({ default: m.GalleryPage }))
+);
 
 export interface AppRoutesProps {
   apiClient: FinOpsApiClient;
@@ -54,6 +57,7 @@ export const ROUTE_PATHS = {
   rebalance: '/portfolio/rebalance',
   chat: '/research/chat',
   news: '/research/news',
+  gallery: '/gallery',
 } as const;
 
 class RouteErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -120,6 +124,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({
         <Route path={ROUTE_PATHS.rebalance} element={<div className="toi-workspace" data-testid="page-rebalance"><h2>Portfolio Rebalance · {ticker}</h2><p>Target weight optimization and rebalance preview.</p></div>} />
         <Route path={ROUTE_PATHS.chat} element={<div className="toi-workspace" data-testid="page-chat"><h2>IB Chat</h2><p>Encrypted desk messaging.</p></div>} />
         <Route path={ROUTE_PATHS.news} element={<div className="toi-workspace" data-testid="page-news"><h2>News Wire · {ticker}</h2><p>Market news feed for {ticker}.</p></div>} />
+        <Route path={ROUTE_PATHS.gallery} element={<GalleryPage />} />
         <Route path="*" element={<Navigate to={ROUTE_PATHS.overview} replace />} />
       </Routes>
       </Suspense>
