@@ -128,3 +128,96 @@
 
 .fin-tick-flash-up { animation: fin-flash-up 250ms ease-out; }
 .fin-tick-flash-down { animation: fin-flash-down 250ms ease-out; }
+
+/* Shared spacing steps & tabular numerals (Section 5.1) */
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --focus-ring: 0 0 0 2px var(--accent-primary);
+}
+
+/* Nine Workspace Themes (Section 5.1) */
+[data-workspace-theme="alerts"] {
+  --surface-base: #1e1f24;
+  --surface-panel: #26272c;
+  --sidebar-bg: #1f3a5f;
+  --accent-primary: #1f3a5f;
+  --fin-font-size: 13px;
+  --fin-row-height: 40px;
+}
+
+[data-workspace-theme="recon"] {
+  --surface-base: #1d2024;
+  --surface-panel: #25292e;
+  --accent-primary: #2f6fd6;
+  --status-positive: #1fbf83;
+  --status-warning: #ffb020;
+  --fin-font-size: 13px;
+  --fin-row-height: 36px;
+}
+
+[data-workspace-theme="var"] {
+  --surface-base: #232326;
+  --surface-panel: #2c2c30;
+  --accent-primary: #4fb0e0;
+  --status-negative: #d6232a;
+  --fin-font-size: 13px;
+  --fin-row-height: 24px;
+  --fin-kpi-size: 28px;
+}
+
+[data-workspace-theme="execution"] {
+  --surface-base: #0f0f10;
+  --surface-panel: #1a1a1c;
+  --accent-primary: #0b2e5c;
+  --fin-font-size: 11px;
+  --fin-row-height: 18px;
+}
+
+[data-workspace-theme="portfolio"] {
+  --surface-base: #16181b;
+  --surface-panel: #1e2024;
+  --accent-primary: #f25c2a;
+  --fin-font-size: 13px;
+  --fin-row-height: 24px;
+}
+
+[data-workspace-theme="overview"] {
+  --surface-base: #050505;
+  --surface-panel: #0c0c0c;
+  --accent-primary: #10b981;
+  --accent-secondary: #2563eb;
+  --fin-font-size: 12px;
+  --fin-row-height: 30px;
+  font-family: var(--fin-font-mono);
+}
+
+[data-workspace-theme="riskmatrix"] {
+  --surface-base: #000000;
+  --surface-panel: #0d0d0d;
+  --accent-primary: #f59a23;
+  --accent-secondary: #8b1a1a;
+  --fin-font-size: 11px;
+  --fin-row-height: 16px;
+}
+
+[data-workspace-theme="research"] {
+  --surface-base: #0a0e17;
+  --surface-panel: #0f1522;
+  --accent-primary: #f0932b;
+  --fin-font-size: 11px;
+  --fin-row-height: 18px;
+  font-family: var(--fin-font-mono);
+}
+
+[data-workspace-theme="dashboard"] {
+  --surface-base: #1a1a24;
+  --surface-panel: #1f2430;
+  --accent-primary: #2f80ed;
+  --fin-font-size: 12px;
+  --fin-row-height: 24px;
+}

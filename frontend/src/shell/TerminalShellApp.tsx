@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FinOpsApiClient, type AuthMe } from '../api/client';
 import { AppRoutes, ROUTE_PATHS } from '../app/routes';
+import { MarketStreamProvider } from '../streaming/MarketStreamProvider';
+import { SafetyProvider } from '../live/SafetyProvider';
 import {
   AppLauncherGrid,
   CarouselTabBar,
@@ -68,6 +70,14 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
   const [state, setState] = useState<ShellState>(() => createInitialShellState());
   const [cmdValue, setCmdValue] = useState('');
   const cmdInputRef = useRef<HTMLInputElement | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTicker = searchParams.get('ticker') || 'NVDA';
+  const setActiveTicker = (sym: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('ticker', sym);
+    setSearchParams(next, { replace: true });
+  };
+  const apiClient = useMemo(() => new FinOpsApiClient(authUser?.token ?? ''), [authUser?.token]);
 
   useEffect(() => {
     if (!authUser) return;
@@ -103,7 +113,9 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
     try {
       const { auth } = await FinOpsApiClient.login(loginUser.trim(), loginPass);
       setAuthUser(auth);
-      setLoginPass('');
+      if (!auth.passwordChangeRequired) {
+        setLoginPass('');
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication failed.';
       if (msg.includes('429')) {
@@ -331,6 +343,19 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
             />
           </div>
           <div className="fin-toolbar-actions">
+            <select
+              aria-label="Global Stock Selector"
+              data-testid="global-ticker-selector"
+              className="fin-input"
+              value={activeTicker}
+              onChange={(e) => setActiveTicker(e.target.value)}
+            >
+              {['NVDA', 'AAPL', 'MSFT', 'TSLA', 'JPM'].map((sym) => (
+                <option key={sym} value={sym}>
+                  {sym}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               className="fin-btn"
@@ -367,103 +392,34 @@ export const TerminalShellApp: React.FC<TerminalShellAppProps> = ({ initialAuthU
           </div>
         </ToolbarStrip>
         <div className="fin-workspace-shell">
-          <ToiSidebar
-            onSelectItem={(item) => {
-              if (window.location.pathname !== item.path) {
-                window.history.pushState({}, '', item.path);
-              }
-              setState((prev) => ({
-                ...prev,
-                panels: openTabInPanel(prev.panels, prev.activePanelId, item.mfeId, 'NVDA'),
-              }));
-            }}
-          />
-          <div className={`fin-panel-grid fin-layout-${state.layoutMode}`} data-testid="panel-grid" style={{ flex: 1 }}>
-          {visiblePanels.map((panel) => {
-            const activeTab = panel.tabs.find((t) => t.id === panel.activeTabId) ?? panel.tabs[0];
-            const isActive = panel.id === state.activePanelId;
-            return (
-              <div
-                key={panel.id}
-                className={`fin-panel-slot ${isActive ? 'fin-panel-active' : ''}`}
-                onClick={() => setState((p) => ({ ...p, activePanelId: panel.id }))}
-                data-testid={`shell-panel-${panel.id}`}
-              >
-                <PanelFrame
-                  title={activeTab.title}
-                  focused={isActive}
-                  rightSlot={
-                    <div className="fin-panel-controls">
-                      <button
-                        type="button"
-                        className="fin-fdc3-btn"
-                        title={`FDC3 Channel: ${panel.fdc3Channel}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const next =
-                            FDC3_CHANNELS[(FDC3_CHANNELS.indexOf(panel.fdc3Channel) + 1) % FDC3_CHANNELS.length];
-                          setState((p) => ({
-                            ...p,
-                            panels: p.panels.map((pl) =>
-                              pl.id === panel.id ? { ...pl, fdc3Channel: next } : pl
-                            ),
-                          }));
-                        }}
-                      >
-                        {panel.fdc3Channel !== 'none' ? (
-                          <span
-                            aria-hidden="true"
-                            style={{
-                              display: 'inline-block',
-                              width: 9,
-                              height: 9,
-                              borderRadius: '50%',
-                              background: `var(--fin-fdc3-${panel.fdc3Channel})`,
-                            }}
-                          />
-                        ) : (
-                          <span>○</span>
-                        )}
-                      </button>
-                    </div>
-                  }
-                >
-                  <CarouselTabBar
-                    tabs={panel.tabs.map((t) => ({ id: t.id, label: t.title }))}
-                    activeId={panel.activeTabId}
-                    onSelect={(tabId) =>
-                      setState((p) => ({
-                        ...p,
-                        panels: p.panels.map((pl) =>
-                          pl.id === panel.id ? { ...pl, activeTabId: tabId } : pl
-                        ),
-                      }))
-                    }
-                    onClose={() =>
-                      setState((p) => {
-                        const res = closeActiveTabInPanel(p.panels, panel.id, p.closedTabs);
-                        return { ...p, panels: res.panels, closedTabs: res.closedTabs };
-                      })
-                    }
-                  />
-                  <AppRoutes
-                    apiClient={new FinOpsApiClient(authUser.token)}
-                    username={authUser.username}
-                    ticker={activeTab.contextTicker}
-                    mfaVerified={state.mfaVerified}
-                    onVerifyMfa={async (code: string) => {
-                      const parsed = Number(code);
-                      if (!Number.isInteger(parsed) || code.length !== 6) return;
-                      const client = new FinOpsApiClient(authUser.token);
-                      await client.confirmMfa(parsed);
-                      setState((p) => ({ ...p, mfaVerified: true }));
-                    }}
-                  />
-                </PanelFrame>
-              </div>
-            );
-          })}
-          </div>
+          <ToiSidebar />
+          <main
+            className="fin-workspace-main"
+            data-testid="workspace-main"
+            style={{ flex: 1, minWidth: 0, overflow: 'auto' }}
+          >
+            <SafetyProvider apiClient={apiClient}>
+              <MarketStreamProvider>
+                <AppRoutes
+                  apiClient={apiClient}
+                  username={authUser.username}
+                  ticker={activeTicker}
+                  mfaVerified={state.mfaVerified}
+                  onVerifyMfa={async (code: string) => {
+                    const parsed = Number(code);
+                    if (!Number.isInteger(parsed) || code.length !== 6) return;
+                    await apiClient.confirmMfa(parsed);
+                    setState((p) => ({ ...p, mfaVerified: true }));
+                  }}
+                  onLogout={() => {
+                    setAuthUser(null);
+                    setLoginPass('');
+                    setLoginError(null);
+                  }}
+                />
+              </MarketStreamProvider>
+            </SafetyProvider>
+          </main>
         </div>
 
         {state.launchpadOpen && (

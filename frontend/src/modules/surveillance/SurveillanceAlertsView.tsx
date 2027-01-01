@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ALERT_STATUSES } from '../../api/types';
 import { FinOpsApiClient, type RegulatoryReport } from '../../api/client';
 import { DrawerPane, FilterControlsBar, KpiTile, Pill } from '../../design-system';
 import '../modules.css';
@@ -98,7 +99,7 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
         items.map((row, idx) => ({
           id: String(row.case_id ?? row.id ?? idx),
           alertId: `#${String(row.case_id ?? 1500 - idx)}`,
-          timestamp: String(row.created_at ?? r.generatedAt ?? new Date().toISOString()),
+          timestamp: String(row.event_time ?? row.eventTime ?? row.created_at ?? r.generatedAt ?? new Date().toISOString()),
           alertType: String(row.alert_type ?? '—'),
           instrument: String(row.instrument_id ?? '—'),
           trader: String(row.trader_id ?? '—'),
@@ -267,9 +268,11 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
               <select aria-label="Alert Status" className="fin-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="OPEN">OPEN</option>
-                <option value="IN PROGRESS">IN PROGRESS</option>
-                <option value="COMPLETED">COMPLETED</option>
-                <option value="ARCHIVED">ARCHIVED</option>
+                {ALERT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
               </select>
               <select aria-label="Severity" className="fin-input" value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)}>
                 <option value="">All severities</option>
@@ -323,26 +326,35 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--fin-border-subtle)' }}>
+                  {rows.map((r, idx) => {
+                    const sevColor =
+                      r.severity === 'CRITICAL' ? '#dc2626'
+                        : r.severity === 'HIGH' ? '#ea580c'
+                        : r.severity === 'MEDIUM' ? '#ca8a04'
+                        : '#16a34a';
+                    return (
+                    <tr key={r.id} style={{ height: 40, borderBottom: '1px solid var(--fin-border-subtle)', background: idx % 2 === 1 ? 'rgba(255,255,255,0.02)' : 'transparent' }}>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.alertId}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.timestamp}</td>
                       <td style={{ padding: '6px 8px', fontWeight: 600 }}>{r.alertType}</td>
                       <td style={{ padding: '6px 8px' }}>{r.instrument}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.trader}</td>
                       <td style={{ padding: '6px 8px' }}>
-                        <Pill label={r.severity} tone={SEVERITY_TONE[r.severity]} />
+                        <span style={{ display: 'inline-block', borderRadius: 999, padding: '2px 10px', background: sevColor, color: '#ffffff', fontWeight: 700, fontSize: 11 }}>
+                          {r.severity}
+                        </span>
                       </td>
                       <td style={{ padding: '6px 8px' }}>{r.status}</td>
                       <td style={{ padding: '6px 8px' }}>{r.assignee}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.closingDate}</td>
                       <td style={{ padding: '6px 8px' }}>
                         <button type="button" className="fin-btn" onClick={() => setSelectedAlert(r)}>
-                          {r.status === 'COMPLETED' ? 'Report' : 'Analyse'}
+                          👁 {r.status === 'COMPLETED' ? 'Report' : 'Analyse'}
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={10} style={{ padding: 16, textAlign: 'center', color: 'var(--text-secondary)' }}>

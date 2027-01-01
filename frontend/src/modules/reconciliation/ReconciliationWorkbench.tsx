@@ -23,7 +23,7 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
   const [loading, setLoading] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
   const [showDetails, setShowDetails] = useState(true);
-  const [navPerShare, setNavPerShare] = useState(33.5);
+  const [navPerShare, setNavPerShare] = useState<number | null>(null);
   const [threeWayPage, setThreeWayPage] = useState(0);
   const totalAssets = null as number | null;
   const totalLiabilities = null as number | null;
@@ -102,7 +102,7 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
               <div><div className="toi-meta-label">Total Assets</div><div className="toi-meta-value fin-tabular">{totalAssets != null ? `$${totalAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'No data'}</div></div>
               <div><div className="toi-meta-label">Total Liabilities</div><div className="toi-meta-value fin-tabular">{totalLiabilities != null ? `$${totalLiabilities.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'No data'}</div></div>
               <div><div className="toi-meta-label">Shares Outstanding</div><div className="toi-meta-value fin-tabular">{sharesOutstanding != null ? sharesOutstanding.toLocaleString('en-US') : 'No data'}</div></div>
-              <div><div className="toi-meta-label">NAV per Share</div><div className="toi-meta-value fin-tabular" data-testid="nav-per-share">${navPerShare.toFixed(2)}</div></div>
+              <div><div className="toi-meta-label">NAV per Share</div><div className="toi-meta-value fin-tabular" data-testid="nav-per-share">{navPerShare != null ? `$${navPerShare.toFixed(2)}` : 'No data'}</div></div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', border: '1px solid var(--border-subtle)', borderRadius: 4, fontSize: 11 }}>
               <span>NAV per share = (Total Assets − Total Liabilities) ÷ Shares Outstanding</span>

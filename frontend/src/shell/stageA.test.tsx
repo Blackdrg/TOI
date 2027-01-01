@@ -77,8 +77,9 @@ describe('Stage A: Repair verification', () => {
         fireEvent.click(groupBtn);
       }
       for (const item of group.items) {
-        const itemBtn = sidebar.getByRole('button', { name: item.label });
-        fireEvent.click(itemBtn);
+        const itemLink = sidebar.getByRole('link', { name: item.label });
+        expect(itemLink).toHaveAttribute('href', item.path);
+        fireEvent.click(itemLink);
         expect(document.body.innerHTML).not.toContain('SANDBOXED LEGACY VIEW');
       }
     }

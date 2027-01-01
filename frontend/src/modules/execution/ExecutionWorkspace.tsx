@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ExecutionOrder, FinOpsApiClient } from '../../api/client';
+import { ORDER_STATUSES } from '../../api/types';
 import { HighDensityGrid, KillSwitchBadge, type GridColumn } from '../../design-system';
 
 export interface ExecutionWorkspaceProps {
@@ -33,12 +34,14 @@ export function ExecutionWorkspace({ apiClient, ticker, killSwitchActive, onKill
   }, [apiClient]);
 
   const enriched = orders.map((o) => {
-    const filledQty = Number((o as unknown as { filledQuantity?: number }).filledQuantity ?? 0);
+    const ext = o as unknown as { filledQuantity?: number; avgFillPrice?: number; vwap?: number };
+    const filledQty = Number(ext.filledQuantity ?? 0);
     const pct = o.quantity > 0 ? Math.min(100, Math.round((filledQty / o.quantity) * 100)) : 0;
+    const computedVwap = ext.vwap ?? ext.avgFillPrice;
     return {
       ...o,
       filledPct: `${pct}%`,
-      vwap: o.limitPrice != null ? o.limitPrice.toFixed(2) : 'MKT',
+      vwap: computedVwap != null && filledQty > 0 ? computedVwap.toFixed(2) : '—',
     };
   });
 
@@ -75,10 +78,11 @@ export function ExecutionWorkspace({ apiClient, ticker, killSwitchActive, onKill
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="">All States</option>
-              <option value="NEW">NEW</option>
-              <option value="PARTIAL">PARTIAL</option>
-              <option value="FILLED">FILLED</option>
-              <option value="CANCELLED">CANCELLED</option>
+              {ORDER_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </select>
             <select
               aria-label="Algo Strategy"

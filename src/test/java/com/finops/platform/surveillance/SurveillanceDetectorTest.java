@@ -62,4 +62,34 @@ class SurveillanceDetectorTest {
                 SurveillanceRuleType.MARKING_THE_CLOSE,
                 SurveillanceRuleType.UNUSUAL_VOLUME);
     }
+
+    @Test
+    void detectsAndRejectsEightNewPatterns() {
+        var detector = new SurveillanceDetector(new StatisticalBaseline());
+        Instant now = Instant.now();
+
+        assertThat(detector.detectInsiderDealing(true, now.minusSeconds(3600), now)).isTrue();
+        assertThat(detector.detectInsiderDealing(false, now.minusSeconds(3600), now)).isFalse();
+
+        assertThat(detector.detectEtfDivergence(new BigDecimal("105"), new BigDecimal("100"), new BigDecimal("0.02"))).isTrue();
+        assertThat(detector.detectEtfDivergence(new BigDecimal("101"), new BigDecimal("100"), new BigDecimal("0.02"))).isFalse();
+
+        assertThat(detector.detectRumourBased(new BigDecimal("3.0"), true, true)).isTrue();
+        assertThat(detector.detectRumourBased(new BigDecimal("1.5"), true, true)).isFalse();
+
+        assertThat(detector.detectCrossAsset(true, new BigDecimal("0.06"), new BigDecimal("0.03"))).isTrue();
+        assertThat(detector.detectCrossAsset(false, new BigDecimal("0.06"), new BigDecimal("0.03"))).isFalse();
+
+        assertThat(detector.detectPriceSpikeGap(new BigDecimal("0.08"), new BigDecimal("0.04"), true)).isTrue();
+        assertThat(detector.detectPriceSpikeGap(new BigDecimal("0.02"), new BigDecimal("0.04"), true)).isFalse();
+
+        assertThat(detector.detectOffMarketPrice(new BigDecimal("110"), new BigDecimal("99"), new BigDecimal("101"), new BigDecimal("0.02"))).isTrue();
+        assertThat(detector.detectOffMarketPrice(new BigDecimal("100"), new BigDecimal("99"), new BigDecimal("101"), new BigDecimal("0.02"))).isFalse();
+
+        assertThat(detector.detectConcentration(new BigDecimal("0.30"), new BigDecimal("0.20"))).isTrue();
+        assertThat(detector.detectConcentration(new BigDecimal("0.15"), new BigDecimal("0.20"))).isFalse();
+
+        assertThat(detector.detectMomentumIgnition(6, true, true)).isTrue();
+        assertThat(detector.detectMomentumIgnition(2, true, true)).isFalse();
+    }
 }

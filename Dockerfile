@@ -1,8 +1,9 @@
 FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /app
-COPY build.gradle.kts settings.gradle.kts gradle.properties ./
+COPY gradlew build.gradle.kts settings.gradle.kts gradle.properties ./
+COPY gradle ./gradle
 COPY src ./src
-RUN apk add --no-cache gradle && gradle bootJar --no-daemon
+RUN chmod +x gradlew && ./gradlew bootJar --no-daemon
 
 FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app

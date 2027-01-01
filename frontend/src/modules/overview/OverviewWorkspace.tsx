@@ -66,7 +66,10 @@ export function OverviewWorkspace({ apiClient, connectionState, killSwitchActive
     });
   };
 
-  const grossExposure = positions.reduce((sum, p) => sum + Math.abs(p.netCashImpact || 0), 0);
+  const grossExposure = positions.reduce((sum, p) => {
+    const ext = p as unknown as { marketValue?: number };
+    return sum + Math.abs(ext.marketValue ?? p.netCashImpact ?? 0);
+  }, 0);
 
   return (
     <div className="fin-mfe-body" data-testid="mfe-overview">

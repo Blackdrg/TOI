@@ -15,7 +15,7 @@ describe('Screen 02: ReconciliationWorkbench', () => {
 
     render(<ReconciliationWorkbench apiClient={mockClient} username="ops1" />);
 
-    expect(await screen.findByTestId('nav-per-share')).toHaveTextContent('$33.50');
+    expect(await screen.findByTestId('nav-per-share')).toHaveTextContent('No data');
 
     // Recalculate NAV
     fireEvent.click(screen.getByRole('button', { name: 'Recalculate NAV' }));

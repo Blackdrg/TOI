@@ -62,7 +62,7 @@ describe('Stage 3: Shell & MFE', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    expect(screen.getByTestId('workspace-main')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('LPAD (Alt+0)'));
     expect(screen.getByTestId('launchpad-overlay')).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe('Stage 3: Shell & MFE', () => {
   it('requires sign-in before rendering terminal, shows /auth/me in footer, and signs out cleanly', async () => {
     render(<MemoryRouter><TerminalShellApp /></MemoryRouter>);
     expect(screen.getByTestId('terminal-auth-gate')).toBeInTheDocument();
-    expect(screen.queryByTestId('shell-panel-panel-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workspace-main')).not.toBeInTheDocument();
 
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 })
@@ -93,7 +93,7 @@ describe('Stage 3: Shell & MFE', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
 
-    expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    expect(await screen.findByTestId('workspace-main')).toBeInTheDocument();
     expect(screen.getByText(/USER: trader1 · ROLES: TRADER · TENANT: TENANT-1 · MFA: ENROLLED/)).toBeInTheDocument();
     expect(screen.getByTestId('toi-sidebar')).toBeInTheDocument();
 
@@ -111,7 +111,7 @@ describe('Stage 3: Shell & MFE', () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    expect(screen.getByTestId('workspace-main')).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(15 * 60 * 1000 + 100);
     });
@@ -155,7 +155,7 @@ describe('Stage 3: Shell & MFE', () => {
 
     fireEvent.change(screen.getByLabelText('Confirm MFA Code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: /Confirm MFA/i }));
-    expect(await screen.findByTestId('shell-panel-panel-1')).toBeInTheDocument();
+    expect(await screen.findByTestId('workspace-main')).toBeInTheDocument();
     fetchMock.mockRestore();
   });
 });

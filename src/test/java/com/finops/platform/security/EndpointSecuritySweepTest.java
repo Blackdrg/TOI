@@ -39,6 +39,9 @@ class EndpointSecuritySweepTest {
         static Rule adminMfa(boolean tenantScoped) {
             return new Rule("admin1", "change-me-admin", "trader1", "change-me-trader", tenantScoped, true);
         }
+        static Rule publicEndpoint() {
+            return new Rule(null, null, null, null, false, false);
+        }
         static Rule anyAuthenticated() {
             return new Rule("trader1", "change-me-trader", null, null, false, false);
         }
@@ -66,6 +69,7 @@ class EndpointSecuritySweepTest {
     }
 
     private static final Map<String, Rule> RULES = Map.ofEntries(
+            Map.entry("POST /api/v1/auth/login", Rule.publicEndpoint()),
             Map.entry("GET /api/v1/auth/me", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/auth/change-password", Rule.anyAuthenticated()),
             Map.entry("POST /api/v1/auth/mfa/confirm", Rule.anyAuthenticated()),
@@ -236,6 +240,10 @@ class EndpointSecuritySweepTest {
                     .replace("{username}", key.contains("/mfa/unlock") ? "ops_maker" : (key.contains("/mfa/enroll") ? "admin1" : "ops_checker"))
                     .replaceAll("\\{[^}]+\\}", "1");
             Rule rule = RULES.get(key);
+            if (rule.rightUser() == null) {
+                System.out.println("  PASS: " + key + " (public)");
+                continue;
+            }
             boolean ok = true;
 
             // 1. Unauthenticated -> 401

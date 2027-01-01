@@ -48,11 +48,44 @@ public class DemoDataSeeder {
                 "INSERT INTO instrument_master (instrument_id, symbol, name, sector, industry, country, rating, issuer, instrument_type, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 "INST-JPM", "JPM", "JPMorgan Chase & Co", "Financials", "Diversified Banks", "US", "A+", "JPMorgan", "EQUITY", "USD");
 
-        jdbc.update(
-                "INSERT INTO portfolio_funds (fund_id, tenant_id, name, nav, total_assets, total_liabilities, shares_outstanding, benchmark, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                "FUND-CORE", "TENANT-1", "TOI Core Equity Fund",
-                new BigDecimal("125400000.00"), new BigDecimal("130000000.00"),
-                new BigDecimal("4600000.00"), new BigDecimal("1000000.0000"), "SPX", "USD");
+        String[] sectors = {"Technology", "Financials", "Healthcare", "Consumer Discretionary", "Industrials", "Energy"};
+        String[] industries = {"Semiconductors", "Diversified Banks", "Biotechnology", "Automobiles", "Aerospace", "Integrated Oil"};
+        String[] ratings = {"AAA", "AA+", "AA-", "A+", "A", "BBB+", "BBB"};
+        java.util.Random rng = new java.util.Random(42L);
+
+        for (int i = 6; i <= 300; i++) {
+            String sym = String.format("TOI%03d", i);
+            String sector = sectors[i % sectors.length];
+            String industry = industries[i % industries.length];
+            String rating = ratings[i % ratings.length];
+            jdbc.update(
+                    "INSERT INTO instrument_master (instrument_id, symbol, name, sector, industry, country, rating, issuer, instrument_type, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INST-" + sym, sym, sym + " Corp", sector, industry, "US", rating, sym + " Holdings", "EQUITY", "USD");
+            jdbc.update(
+                    "INSERT INTO research_fundamentals (instrument_id, pe_ratio, market_cap, dividend_yield, short_interest_pct, insider_net_shares, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "INST-" + sym,
+                    BigDecimal.valueOf(10 + rng.nextInt(40) + rng.nextDouble()),
+                    BigDecimal.valueOf(1_000_000_000L * (1 + rng.nextInt(500))),
+                    BigDecimal.valueOf(0.005 + rng.nextDouble() * 0.03),
+                    BigDecimal.valueOf(0.005 + rng.nextDouble() * 0.08),
+                    (long) (rng.nextInt(50000) - 25000),
+                    Timestamp.from(Instant.now()));
+        }
+
+        String[] fundNames = {
+            "TOI Core Equity Fund", "TOI Global Macro Fund", "TOI Quant Alpha Fund",
+            "TOI Credit Opportunities", "TOI Multi-Strategy Fund", "TOI Tech Growth Fund",
+            "TOI Market Neutral Fund", "TOI Income & Dividend Fund"
+        };
+        for (int f = 0; f < fundNames.length; f++) {
+            String fundId = f == 0 ? "FUND-CORE" : "FUND-" + (f + 1);
+            BigDecimal nav = BigDecimal.valueOf(80_000_000L + f * 25_000_000L);
+            BigDecimal assets = nav.add(new BigDecimal("4600000.00"));
+            jdbc.update(
+                    "INSERT INTO portfolio_funds (fund_id, tenant_id, name, nav, total_assets, total_liabilities, shares_outstanding, benchmark, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    fundId, "TENANT-1", fundNames[f],
+                    nav, assets, new BigDecimal("4600000.00"), new BigDecimal("1000000.0000"), "SPX", "USD");
+        }
 
         LocalDate today = LocalDate.now();
         for (int i = 14; i >= 0; i--) {
@@ -89,11 +122,11 @@ public class DemoDataSeeder {
         Integer caseCount = jdbc.queryForObject("SELECT COUNT(*) FROM surveillance_cases", Integer.class);
         if (caseCount == null || caseCount == 0) {
             jdbc.update(
-                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, status, event_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    "CASE-DEMO-1", "INSIDER_DEALING", "RULE-DEMO-1", "ACC-DEMO-1", "NVDA", "trader1", "HIGH", "{\"summary\":\"Cross-account self-trade pattern detected\"}", "OPEN", now, "TENANT-1", "compliance1");
+                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, order_replay_json, status, event_time, recorded_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "CASE-DEMO-1", "INSIDER_DEALING", "RULE-DEMO-1", "ACC-DEMO-1", "NVDA", "trader1", "HIGH", "{\"summary\":\"Cross-account self-trade pattern detected\"}", "[]", "OPEN", now, now, "TENANT-1", "compliance1");
             jdbc.update(
-                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, status, event_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    "CASE-DEMO-2", "SPOOFING", "RULE-DEMO-2", "ACC-DEMO-1", "AAPL", "trader1", "CRITICAL", "{\"summary\":\"Rapid order-cancel layering near best bid\"}", "OPEN", Timestamp.from(Instant.now().minusSeconds(300)), "TENANT-1", "compliance1");
+                    "INSERT INTO surveillance_cases (case_id, alert_type, rule_version_id, account_id, instrument_id, trader_id, severity, evidence_json, order_replay_json, status, event_time, recorded_time, tenant_id, assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "CASE-DEMO-2", "SPOOFING", "RULE-DEMO-2", "ACC-DEMO-1", "AAPL", "trader1", "CRITICAL", "{\"summary\":\"Rapid order-cancel layering near best bid\"}", "[]", "OPEN", Timestamp.from(Instant.now().minusSeconds(300)), now, "TENANT-1", "compliance1");
         }
     }
 }
