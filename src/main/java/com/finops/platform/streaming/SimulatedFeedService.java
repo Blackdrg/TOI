@@ -8,6 +8,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import jakarta.annotation.PreDestroy;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
  * {@code source="SIMULATED"}.
  */
 @Service
+@Profile("demo")
 public class SimulatedFeedService {
 
     private final DisruptorStreamEngine engine;
@@ -31,7 +33,6 @@ public class SimulatedFeedService {
     }
 
     @jakarta.annotation.PostConstruct
-    @org.springframework.context.annotation.Profile("!test")
     public void initDemoFeed() {
         start(42L, 10, 5);
     }
@@ -44,8 +45,9 @@ public class SimulatedFeedService {
         Random rng = new Random(seed);
         String[] symbols = new String[symbolCount];
         BigDecimal[] prices = new BigDecimal[symbolCount];
+        String[] defaultSymbols = {"NVDA", "AAPL", "MSFT", "TSLA", "AMZN", "GOOGL", "META", "JPM", "GS", "SPY"};
         for (int i = 0; i < symbolCount; i++) {
-            symbols[i] = "SIM" + String.format("%04d", i);
+            symbols[i] = i < defaultSymbols.length ? defaultSymbols[i] : "SIM" + String.format("%04d", i);
             prices[i] = BigDecimal.valueOf(50.0 + rng.nextDouble() * 450.0).setScale(4, RoundingMode.HALF_UP);
         }
         long periodMicros = Math.max(100L, 1_000_000L / ticksPerSecond);

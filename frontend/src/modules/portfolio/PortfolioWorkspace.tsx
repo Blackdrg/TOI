@@ -48,7 +48,7 @@ export function PortfolioWorkspace({ apiClient, mode, ticker }: PortfolioWorkspa
   ];
 
   return (
-    <div className="toi-workspace" data-testid={`mfe-${mode.toLowerCase()}-${ticker}`}>
+    <div className="toi-workspace" data-workspace-theme="portfolio" data-testid={`mfe-${mode.toLowerCase()}-${ticker}`}>
       <div className="toi-panel">
         <div className="toi-header-bar">
           <span>{mode === 'PORT' ? `PORTFOLIO: ${portfolioName}` : 'BITEMPORAL LEDGER POSITIONS'} ({positions.length})</span>
@@ -101,7 +101,7 @@ export function PortfolioWorkspace({ apiClient, mode, ticker }: PortfolioWorkspa
             <button
               type="button"
               className="fin-btn fin-btn-buy"
-              onClick={() => setSimResult(`Simulated +${simQty} ${ticker} — projected weight delta +${(Number(simQty || 0) * 0.01).toFixed(2)}% (ledger unchanged)`)}
+              onClick={() => setSimResult(`No data: simulated weight delta for +${simQty} ${ticker} requires portfolio valuation`)}
             >
               Simulate Buy
             </button>

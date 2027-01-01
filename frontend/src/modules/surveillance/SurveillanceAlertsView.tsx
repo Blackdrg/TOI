@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { ALERT_STATUSES } from '../../api/types';
 import { FinOpsApiClient, type RegulatoryReport } from '../../api/client';
-import { DrawerPane, Pill } from '../../design-system';
+import { DrawerPane, FilterControlsBar, KpiTile, Pill } from '../../design-system';
 import '../modules.css';
 
 interface Props {
@@ -81,10 +82,16 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
           new Date(Date.now() - 7 * 86400_000).toISOString(),
           new Date().toISOString()
         ),
-        fetch(
-          `/api/v1/surveillance/alerts?status=${encodeURIComponent(statusFilter)}&severity=${encodeURIComponent(severityFilter)}&assignee=${encodeURIComponent(assigneeFilter)}&instrumentType=${encodeURIComponent(instrumentFilter)}&page=${page}&size=${pageSize}`,
-          { credentials: 'include' }
-        ).then((res) => (res.ok ? res.json() : { items: [], total: 0 })),
+        apiClient
+          .getSurveillanceAlerts({
+            status: statusFilter,
+            severity: severityFilter,
+            assignee: assigneeFilter,
+            instrumentType: instrumentFilter,
+            page,
+            size: pageSize,
+          })
+          .catch(() => ({ items: [], total: 0 })),
       ]);
       setReport(r);
       const items = (alertsRes.items ?? []) as Array<Record<string, unknown>>;
@@ -92,11 +99,11 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
         items.map((row, idx) => ({
           id: String(row.case_id ?? row.id ?? idx),
           alertId: `#${String(row.case_id ?? 1500 - idx)}`,
-          timestamp: String(row.created_at ?? r.generatedAt ?? new Date().toISOString()),
-          alertType: String(row.alert_type ?? ALL_ALERT_TYPES[idx % ALL_ALERT_TYPES.length]),
-          instrument: String(row.instrument_id ?? 'AAPL'),
-          trader: String(row.trader_id ?? 'TRADER_001'),
-          severity: (String(row.severity ?? 'HIGH').toUpperCase() as SurveillanceAlertRow['severity']),
+          timestamp: String(row.event_time ?? row.eventTime ?? row.created_at ?? r.generatedAt ?? new Date().toISOString()),
+          alertType: String(row.alert_type ?? '—'),
+          instrument: String(row.instrument_id ?? '—'),
+          trader: String(row.trader_id ?? '—'),
+          severity: (String(row.severity ?? 'LOW').toUpperCase() as SurveillanceAlertRow['severity']),
           status: (String(row.status ?? 'OPEN').toUpperCase() as SurveillanceAlertRow['status']),
           assignee: String(row.assignee ?? 'compliance1'),
           closingDate: String(row.closing_date ?? '—'),
@@ -196,13 +203,18 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
           ))}
         </div>
 
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 11 }}>
-            <div style={{ fontWeight: 600 }}>{username}</div>
-            <div style={{ color: 'var(--text-secondary)' }}>Compliance · Admin</div>
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
+            <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#ffffff', color: '#1f3a5f', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+              {username.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div style={{ fontWeight: 600, color: '#ffffff' }}>{username}</div>
+              <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: 10 }}>Compliance · Admin</div>
+            </div>
           </div>
           {onLogout && (
-            <button type="button" className="fin-btn" onClick={onLogout}>
+            <button type="button" className="fin-btn" onClick={onLogout} style={{ width: '100%' }}>
               Logout
             </button>
           )}
@@ -213,10 +225,10 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 16 }}>
+            <h3 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
               {subView === 'alerts' ? 'Alerts' : subView === 'dashboard' ? 'Surveillance Dashboard' : 'Investigation Designer'}
             </h3>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
               Alerts Decoded, Investigations Simplified
             </div>
           </div>
@@ -243,14 +255,29 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
 
         {subView === 'alerts' && (
           <>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+              <KpiTile label="Total Alerts" value={displayTotal} />
+              <KpiTile label="Jurisdiction" value={jurisdiction} />
+              <KpiTile label="Page" value={page + 1} />
+            </div>
             {/* 5 Filter Controls */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+            <FilterControlsBar
+              onReset={() => {
+                setStatusFilter('');
+                setSeverityFilter('');
+                setAssigneeFilter('');
+                setInstrumentFilter('');
+                setDateRangeFilter('');
+              }}
+            >
               <select aria-label="Alert Status" className="fin-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="">All statuses</option>
                 <option value="OPEN">OPEN</option>
-                <option value="IN PROGRESS">IN PROGRESS</option>
-                <option value="COMPLETED">COMPLETED</option>
-                <option value="ARCHIVED">ARCHIVED</option>
+                {ALERT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
               </select>
               <select aria-label="Severity" className="fin-input" value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value)}>
                 <option value="">All severities</option>
@@ -282,7 +309,7 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
                 value={dateRangeFilter}
                 onChange={(e) => setDateRangeFilter(e.target.value)}
               />
-            </div>
+            </FilterControlsBar>
 
             {!apiClient && <div className="fin-sim-banner">DISCONNECTED · Sign in to view live surveillance alerts</div>}
             {error && <div className="fin-mfe-kpis"><span>{error}</span></div>}
@@ -304,26 +331,35 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} style={{ borderBottom: '1px solid var(--fin-border-subtle)' }}>
+                  {rows.map((r, idx) => {
+                    const sevColor =
+                      r.severity === 'CRITICAL' ? '#dc2626'
+                        : r.severity === 'HIGH' ? '#ea580c'
+                        : r.severity === 'MEDIUM' ? '#ca8a04'
+                        : '#16a34a';
+                    return (
+                    <tr key={r.id} style={{ height: 40, borderBottom: '1px solid var(--fin-border-subtle)', background: idx % 2 === 1 ? 'rgba(255,255,255,0.02)' : 'transparent' }}>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.alertId}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.timestamp}</td>
                       <td style={{ padding: '6px 8px', fontWeight: 600 }}>{r.alertType}</td>
                       <td style={{ padding: '6px 8px' }}>{r.instrument}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.trader}</td>
                       <td style={{ padding: '6px 8px' }}>
-                        <Pill label={r.severity} tone={SEVERITY_TONE[r.severity]} />
+                        <span style={{ display: 'inline-block', borderRadius: 999, padding: '2px 10px', background: sevColor, color: '#ffffff', fontWeight: 700, fontSize: 11 }}>
+                          {r.severity}
+                        </span>
                       </td>
                       <td style={{ padding: '6px 8px' }}>{r.status}</td>
                       <td style={{ padding: '6px 8px' }}>{r.assignee}</td>
                       <td className="fin-tabular" style={{ padding: '6px 8px' }}>{r.closingDate}</td>
                       <td style={{ padding: '6px 8px' }}>
                         <button type="button" className="fin-btn" onClick={() => setSelectedAlert(r)}>
-                          {r.status === 'COMPLETED' ? 'Report' : 'Analyse'}
+                          👁 {r.status === 'COMPLETED' ? 'Report' : 'Analyse'}
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {rows.length === 0 && (
                     <tr>
                       <td colSpan={10} style={{ padding: 16, textAlign: 'center', color: 'var(--text-secondary)' }}>

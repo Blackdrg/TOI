@@ -23,11 +23,11 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
   const [loading, setLoading] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
   const [showDetails, setShowDetails] = useState(true);
-  const [navPerShare, setNavPerShare] = useState(33.5);
+  const [navPerShare, setNavPerShare] = useState<number | null>(null);
   const [threeWayPage, setThreeWayPage] = useState(0);
-  const totalAssets = 3_984_000;
-  const totalLiabilities = 634_000;
-  const sharesOutstanding = 100_000;
+  const totalAssets = null as number | null;
+  const totalLiabilities = null as number | null;
+  const sharesOutstanding = null as number | null;
 
   const loadExceptions = async () => {
     if (!apiClient) return;
@@ -68,8 +68,48 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
   const activeStep = exceptions.length === 0 && apiClient ? 4 : 3;
 
   return (
-    <div className="toi-workbench" data-testid="mfe-reconciliation">
-      <div className="toi-panel">
+    <div className="toi-workbench" data-workspace-theme="recon" data-testid="mfe-reconciliation" style={{ display: 'flex', minHeight: '100%' }}>
+      <aside
+        aria-label="Reconciliation Icon Rail"
+        data-testid="recon-icon-rail"
+        style={{
+          width: 56,
+          minWidth: 56,
+          background: 'var(--surface-panel)',
+          borderRight: '1px solid var(--border-subtle)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 0',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 16 }}>
+          <span title="Home">🏠</span>
+          <span title="Funds">💼</span>
+          <span title="Monitor">📊</span>
+          <span title="Workflow">🔁</span>
+          <span title="Tools">🛠️</span>
+        </div>
+        <div
+          title={username}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: '50%',
+            background: 'var(--accent-primary)',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 11,
+            fontWeight: 700,
+          }}
+        >
+          {(username ?? 'OP').slice(0, 2).toUpperCase()}
+        </div>
+      </aside>
+      <div className="toi-panel" style={{ flex: 1, minWidth: 0 }}>
         <div className="toi-header-bar">
           <span>OPERATIONS TEAM REVIEW | RECONCILIATION · FUND-CORE</span>
           <div style={{ display: 'flex', gap: 6 }}>
@@ -99,10 +139,10 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
         {showDetails && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, padding: '8px 10px', background: 'var(--surface-elevated)', borderRadius: 4, fontSize: 11 }}>
-              <div><div className="toi-meta-label">Total Assets</div><div className="toi-meta-value fin-tabular">${totalAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div></div>
-              <div><div className="toi-meta-label">Total Liabilities</div><div className="toi-meta-value fin-tabular">${totalLiabilities.toLocaleString('en-US', { minimumFractionDigits: 2 })}</div></div>
-              <div><div className="toi-meta-label">Shares Outstanding</div><div className="toi-meta-value fin-tabular">{sharesOutstanding.toLocaleString('en-US')}</div></div>
-              <div><div className="toi-meta-label">NAV per Share</div><div className="toi-meta-value fin-tabular" data-testid="nav-per-share">${navPerShare.toFixed(2)}</div></div>
+              <div><div className="toi-meta-label">Total Assets</div><div className="toi-meta-value fin-tabular">{totalAssets != null ? `$${totalAssets.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'No data'}</div></div>
+              <div><div className="toi-meta-label">Total Liabilities</div><div className="toi-meta-value fin-tabular">{totalLiabilities != null ? `$${totalLiabilities.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'No data'}</div></div>
+              <div><div className="toi-meta-label">Shares Outstanding</div><div className="toi-meta-value fin-tabular">{sharesOutstanding != null ? sharesOutstanding.toLocaleString('en-US') : 'No data'}</div></div>
+              <div><div className="toi-meta-label">NAV per Share</div><div className="toi-meta-value fin-tabular" data-testid="nav-per-share">{navPerShare != null ? `$${navPerShare.toFixed(2)}` : 'No data'}</div></div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', border: '1px solid var(--border-subtle)', borderRadius: 4, fontSize: 11 }}>
               <span>NAV per share = (Total Assets − Total Liabilities) ÷ Shares Outstanding</span>
@@ -110,6 +150,10 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
                 type="button"
                 className="fin-btn"
                 onClick={() => {
+                  if (totalAssets == null || totalLiabilities == null || !sharesOutstanding) {
+                    setStatusMsg('No data: fund assets, liabilities, and shares are not loaded');
+                    return;
+                  }
                   const computed = (totalAssets - totalLiabilities) / sharesOutstanding;
                   setNavPerShare(computed);
                   setStatusMsg(`NAV recalculated: $${computed.toFixed(2)} / share (${sharesOutstanding.toLocaleString('en-US')} shares)`);
@@ -132,21 +176,11 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    { id: 'TXN-001', src: 'Admin System', item: 'AAPL - Apple Inc', price: '$150,000.00', shares: '750', status: 'Valid — No issues found' },
-                    { id: 'TXN-001', src: 'Custodian', item: 'AAPL - Apple Inc', price: '$150,000.00', shares: '750', status: 'Valid — No issues found' },
-                    { id: 'TXN-001', src: 'Internal Ledger', item: 'AAPL - Apple Inc', price: '$150,000.00', shares: '750', status: 'Valid — No issues found' },
-                  ].map((row, idx) => (
-                    <tr key={`${row.id}-${idx}`} style={{ borderBottom: '1px solid var(--fin-border-subtle)' }}>
-                      <td className="fin-tabular" style={{ padding: '4px 8px' }}>{row.id}</td>
-                      <td style={{ padding: '4px 8px' }}>{row.src}</td>
-                      <td style={{ padding: '4px 8px' }}>Asset</td>
-                      <td style={{ padding: '4px 8px' }}>{row.item}</td>
-                      <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{row.price}</td>
-                      <td className="fin-tabular" style={{ padding: '4px 8px', textAlign: 'right' }}>{row.shares}</td>
-                      <td style={{ padding: '4px 8px', color: 'var(--status-positive)' }}>{row.status}</td>
-                    </tr>
-                  ))}
+                  <tr>
+                    <td colSpan={7} style={{ padding: '12px 8px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      No data
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>

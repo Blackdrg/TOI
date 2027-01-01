@@ -66,10 +66,13 @@ export function OverviewWorkspace({ apiClient, connectionState, killSwitchActive
     });
   };
 
-  const grossExposure = positions.reduce((sum, p) => sum + Math.abs(p.netCashImpact || 0), 0);
+  const grossExposure = positions.reduce((sum, p) => {
+    const ext = p as unknown as { marketValue?: number };
+    return sum + Math.abs(ext.marketValue ?? p.netCashImpact ?? 0);
+  }, 0);
 
   return (
-    <div className="fin-mfe-body" data-testid="mfe-overview">
+    <div className="fin-mfe-body" data-workspace-theme="overview" data-testid="mfe-overview">
       <div className="fin-order-row" style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <h4 style={{ margin: 0 }}>Institutional Operations Overview</h4>
@@ -116,13 +119,13 @@ export function OverviewWorkspace({ apiClient, connectionState, killSwitchActive
         {activeWidgets.includes('pnl') && (
           <div className="toi-panel" style={{ padding: 8 }}>
             <div className="toi-meta-label">Intraday P&amp;L Progression</div>
-            <div className="fin-tabular" style={{ fontSize: 13, marginTop: 4 }}>Realized: $0.00 · Unrealized: $0.00</div>
+            <div className="fin-tabular" style={{ fontSize: 13, marginTop: 4 }}>No data</div>
           </div>
         )}
         {activeWidgets.includes('volume') && (
           <div className="toi-panel" style={{ padding: 8 }}>
             <div className="toi-meta-label">Volume Split (Dark vs Lit)</div>
-            <div className="fin-tabular" style={{ fontSize: 13, marginTop: 4 }}>Lit: 68% · Dark: 32%</div>
+            <div className="fin-tabular" style={{ fontSize: 13, marginTop: 4 }}>No data</div>
           </div>
         )}
         {activeWidgets.includes('top5') && (

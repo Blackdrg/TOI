@@ -199,6 +199,48 @@ public class SurveillanceDetector {
         }
     }
 
+    public boolean detectInsiderDealing(boolean connectedAccount, Instant tradeTime, Instant announcementTime) {
+        return connectedAccount && tradeTime != null && announcementTime != null
+                && tradeTime.isBefore(announcementTime)
+                && Duration.between(tradeTime, announcementTime).toHours() <= 24;
+    }
+
+    public boolean detectEtfDivergence(BigDecimal etfPrice, BigDecimal basketNav, BigDecimal thresholdPct) {
+        if (etfPrice == null || basketNav == null || basketNav.compareTo(BigDecimal.ZERO) <= 0) return false;
+        BigDecimal diffPct = etfPrice.subtract(basketNav).abs()
+                .divide(basketNav, 6, java.math.RoundingMode.HALF_UP);
+        return diffPct.compareTo(thresholdPct) > 0;
+    }
+
+    public boolean detectRumourBased(BigDecimal volumeRatio, boolean unconfirmedNews, boolean priceReversal) {
+        return unconfirmedNews && priceReversal && volumeRatio != null
+                && volumeRatio.compareTo(new BigDecimal("2.0")) > 0;
+    }
+
+    public boolean detectCrossAsset(boolean hasPositionInA, BigDecimal priceMoveB, BigDecimal thresholdPct) {
+        return hasPositionInA && priceMoveB != null && priceMoveB.abs().compareTo(thresholdPct) > 0;
+    }
+
+    public boolean detectPriceSpikeGap(BigDecimal priceMovePct, BigDecimal volatilityBandPct, boolean linkedToAccount) {
+        return linkedToAccount && priceMovePct != null && volatilityBandPct != null
+                && priceMovePct.abs().compareTo(volatilityBandPct) > 0;
+    }
+
+    public boolean detectOffMarketPrice(BigDecimal tradePrice, BigDecimal bid, BigDecimal ask, BigDecimal tolerancePct) {
+        if (tradePrice == null || bid == null || ask == null) return false;
+        BigDecimal lower = bid.multiply(BigDecimal.ONE.subtract(tolerancePct));
+        BigDecimal upper = ask.multiply(BigDecimal.ONE.add(tolerancePct));
+        return tradePrice.compareTo(lower) < 0 || tradePrice.compareTo(upper) > 0;
+    }
+
+    public boolean detectConcentration(BigDecimal accountSharePct, BigDecimal limitPct) {
+        return accountSharePct != null && limitPct != null && accountSharePct.compareTo(limitPct) > 0;
+    }
+
+    public boolean detectMomentumIgnition(int aggressiveOrders, boolean othersFollow, boolean quickReversal) {
+        return aggressiveOrders >= 5 && othersFollow && quickReversal;
+    }
+
     public record OrderEvent(
             String orderId,
             String accountId,

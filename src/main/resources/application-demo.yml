@@ -1,0 +1,6 @@
+finops:
+  demo:
+    enabled: true
+    seed: 42
+    tick-interval-ms: 1000
+    simulated-label: SIMULATED

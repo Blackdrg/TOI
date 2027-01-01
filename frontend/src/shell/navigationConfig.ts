@@ -1,4 +1,5 @@
 import type { MfeId } from './mfeRegistry';
+import { ROUTE_PATHS } from '../app/routes';
 
 export interface NavItem {
   id: string;
@@ -18,76 +19,61 @@ export const TOI_NAV_GROUPS: NavGroup[] = [
     id: 'dashboard',
     label: 'Dashboard',
     items: [
-      { id: 'overview', label: 'Overview', path: '/overview', mfeId: 'OVERVIEW' },
-      { id: 'widgets', label: 'My widgets', path: '/widgets', mfeId: 'OVERVIEW' },
+      { id: 'overview', label: 'Overview', path: ROUTE_PATHS.overview, mfeId: 'OVERVIEW' },
     ],
   },
   {
     id: 'trading',
     label: 'Trading',
     items: [
-      { id: 'blotter', label: 'Blotter', path: '/trading/blotter', mfeId: 'EXECUTION' },
-      { id: 'order', label: 'Order ticket', path: '/trading/order', mfeId: 'ORDER' },
-      { id: 'depth', label: 'Depth', path: '/trading/depth', mfeId: 'BOOK' },
-      { id: 'charts', label: 'Charts', path: '/trading/charts', mfeId: 'QUANT' },
-      { id: 'rfq', label: 'RFQ', path: '/trading/rfq', mfeId: 'RFQ' },
+      { id: 'blotter', label: 'Blotter', path: ROUTE_PATHS.execution, mfeId: 'EXECUTION' },
+      { id: 'order', label: 'Order ticket', path: ROUTE_PATHS.order, mfeId: 'ORDER' },
+      { id: 'depth', label: 'Depth', path: ROUTE_PATHS.book, mfeId: 'BOOK' },
+      { id: 'charts', label: 'Charts', path: ROUTE_PATHS.quant, mfeId: 'QUANT' },
+      { id: 'rfq', label: 'RFQ', path: ROUTE_PATHS.rfq, mfeId: 'RFQ' },
     ],
   },
   {
     id: 'portfolio',
     label: 'Portfolio',
     items: [
-      { id: 'portfolios', label: 'Portfolios', path: '/portfolio/portfolios', mfeId: 'PORT' },
-      { id: 'watchlists', label: 'Watchlists', path: '/portfolio/watchlists', mfeId: 'PORT' },
-      { id: 'rebalance', label: 'Rebalance', path: '/portfolio/rebalance', mfeId: 'PORT' },
-      { id: 'simulate', label: 'Simulate trade', path: '/portfolio/simulate', mfeId: 'PORT' },
-      { id: 'strategies', label: 'Strategies', path: '/portfolio/strategies', mfeId: 'PORT' },
+      { id: 'portfolios', label: 'Portfolios', path: ROUTE_PATHS.portfolio, mfeId: 'PORT' },
+      { id: 'rebalance', label: 'Rebalance', path: ROUTE_PATHS.rebalance, mfeId: 'REBAL' },
     ],
   },
   {
     id: 'risk',
     label: 'Risk',
     items: [
-      { id: 'var', label: 'VaR', path: '/risk/var', mfeId: 'RISK' },
-      { id: 'risk-matrix', label: 'Risk matrix', path: '/risk/matrix', mfeId: 'RISK' },
-      { id: 'risk-model', label: 'Risk model', path: '/risk/model', mfeId: 'RISK' },
-      { id: 'stress', label: 'Stress', path: '/risk/stress', mfeId: 'RISK' },
-      { id: 'what-if', label: 'What-if', path: '/risk/what-if', mfeId: 'RISK' },
-      { id: 'liquidity', label: 'Liquidity', path: '/risk/liquidity', mfeId: 'RISK' },
+      { id: 'var', label: 'VaR', path: ROUTE_PATHS.riskVar, mfeId: 'RISK' },
+      { id: 'risk-matrix', label: 'Risk Matrix', path: ROUTE_PATHS.riskMatrix, mfeId: 'RISK_OPS' },
     ],
   },
   {
     id: 'operations',
     label: 'Operations',
     items: [
-      { id: 'reconciliation', label: 'Reconciliation', path: '/ops/reconciliation', mfeId: 'RECONCILIATION' },
-      { id: 'settlement', label: 'Settlement', path: '/ops/settlement', mfeId: 'RECONCILIATION' },
-      { id: 'approvals', label: 'Approvals', path: '/ops/approvals', mfeId: 'APPROVALS' },
-      { id: 'data-quality', label: 'Data quality', path: '/ops/data-quality', mfeId: 'DATAQUALITY' },
-      { id: 'ledger', label: 'Ledger', path: '/ops/ledger', mfeId: 'LEDGER' },
-      { id: 'agreements', label: 'Agreements', path: '/ops/agreements', mfeId: 'LEDGER' },
-      { id: 'tickets', label: 'Tickets', path: '/ops/tickets', mfeId: 'LEDGER' },
+      { id: 'reconciliation', label: 'Reconciliation', path: ROUTE_PATHS.reconciliation, mfeId: 'RECONCILIATION' },
+      { id: 'approvals', label: 'Approvals', path: ROUTE_PATHS.approvals, mfeId: 'APPROVALS' },
+      { id: 'data-quality', label: 'Data quality', path: ROUTE_PATHS.dataQuality, mfeId: 'DATAQUALITY' },
     ],
   },
   {
     id: 'compliance',
     label: 'Compliance',
     items: [
-      { id: 'alerts', label: 'Alerts', path: '/compliance/alerts', mfeId: 'SURVEILLANCE' },
-      { id: 'designer', label: 'Investigation designer', path: '/compliance/designer', mfeId: 'SURVEILLANCE' },
-      { id: 'audit', label: 'Audit', path: '/compliance/audit', mfeId: 'AUDIT' },
-      { id: 'reports', label: 'Reports', path: '/compliance/reports', mfeId: 'AUDIT' },
+      { id: 'alerts', label: 'Alerts', path: ROUTE_PATHS.surveillance, mfeId: 'SURVEILLANCE' },
+      { id: 'audit', label: 'Audit', path: ROUTE_PATHS.audit, mfeId: 'AUDIT' },
     ],
   },
   {
     id: 'research',
     label: 'Research',
     items: [
-      { id: 'stock-profile', label: 'Stock profile', path: '/research/profile', mfeId: 'QUANT' },
-      { id: 'screeners', label: 'Screeners', path: '/research/screeners', mfeId: 'PORT' },
-      { id: 'market-intel', label: 'Market intelligence', path: '/research/intel', mfeId: 'OVERVIEW' },
-      { id: 'notebook', label: 'Notebook', path: '/research/notebook', mfeId: 'NOTEBOOK' },
-      { id: 'blog', label: 'Blog', path: '/research/blog', mfeId: 'OVERVIEW' },
+      { id: 'research-ws', label: 'Research', path: ROUTE_PATHS.research, mfeId: 'RESEARCH' },
+      { id: 'notebook', label: 'Notebook', path: ROUTE_PATHS.notebook, mfeId: 'NOTEBOOK' },
+      { id: 'chat', label: 'IB Chat', path: ROUTE_PATHS.chat, mfeId: 'CHAT' },
+      { id: 'news', label: 'News wire', path: ROUTE_PATHS.news, mfeId: 'NEWS' },
     ],
   },
 ];

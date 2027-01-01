@@ -23,15 +23,18 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             AuthRateLimitFilter authRateLimitFilter,
+            BearerTokenAuthFilter bearerTokenAuthFilter,
             PasswordChangeEnforcementFilter passwordChangeEnforcementFilter)
             throws Exception {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(authRateLimitFilter, BasicAuthenticationFilter.class)
+                .addFilterBefore(bearerTokenAuthFilter, BasicAuthenticationFilter.class)
                 .addFilterAfter(passwordChangeEnforcementFilter, BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers("/actuator/**").hasAnyRole("ADMIN", "OPS_CHECKER")
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/change-password", "/api/v1/auth/mfa/confirm", "/api/v1/auth/webauthn/challenge").authenticated()
@@ -40,7 +43,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/users").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/unlock").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/users/*/mfa/enroll", "/api/v1/users/*/mfa/verify").hasAnyRole(ALL_ROLES)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/execution/kill-switch/status", "/api/v1/execution/orders", "/api/v1/execution/rfq", "/api/v1/referencedata/screener", "/api/v1/chat/messages", "/api/v1/news", "/api/v1/webhooks", "/api/v1/webhooks/deliveries", "/api/v1/kb/search", "/api/v1/data/**", "/api/v1/surveillance/alerts").hasAnyRole(ALL_ROLES)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/execution/kill-switch/status", "/api/v1/execution/orders", "/api/v1/execution/rfq", "/api/v1/referencedata/screener", "/api/v1/chat/messages", "/api/v1/news", "/api/v1/webhooks", "/api/v1/webhooks/deliveries", "/api/v1/kb/search", "/api/v1/data/**", "/api/v1/ledger/positions").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/v1/chat/send", "/api/v1/risk/fixed-income/analytics", "/api/v1/referencedata/corporate-actions/split", "/api/v1/ledger/nav").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/register").hasAnyRole("OPS_MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/execution/kill-switch/activate").hasAnyRole("TRADER", "OPS_CHECKER", "COMPLIANCE_OFFICER", "ADMIN")
@@ -61,7 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/risk/overrides/*/approve").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/surveillance/rules", "/api/v1/surveillance/rules/*/approve", "/api/v1/surveillance/scan", "/api/v1/surveillance/cases/*/decide").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/surveillance/events").hasAnyRole("TRADER", "COMPLIANCE_OFFICER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/surveillance/metrics", "/api/v1/surveillance/reports").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/surveillance/metrics", "/api/v1/surveillance/reports", "/api/v1/surveillance/alerts").hasAnyRole("COMPLIANCE_OFFICER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/trades").hasAnyRole("TRADER", "OPS_MAKER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/trades/*", "/api/v1/trades/pnl", "/api/v1/positions/replay", "/api/v1/fx/convert").hasAnyRole(ALL_ROLES)
                         .requestMatchers(HttpMethod.GET, "/api/v1/stream/snapshot").hasAnyRole(ALL_ROLES)

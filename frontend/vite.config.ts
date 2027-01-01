@@ -10,6 +10,16 @@ export default defineConfig({
     setupFiles: './src/setupTests.ts',
     exclude: ['e2e/**', 'node_modules/**', 'dist/**']
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-query': ['@tanstack/react-query'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

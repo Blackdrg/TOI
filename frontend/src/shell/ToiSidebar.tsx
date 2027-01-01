@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { TOI_NAV_GROUPS, type NavItem } from './navigationConfig';
 
 export interface ToiSidebarProps {
   activeItemId?: string;
-  onSelectItem: (item: NavItem) => void;
+  onSelectItem?: (item: NavItem) => void;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }
@@ -88,14 +89,14 @@ export const ToiSidebar: React.FC<ToiSidebarProps> = ({
               </button>
               {isOpen && (
                 <div style={{ display: 'flex', flexDirection: 'column', paddingBottom: 4 }}>
-                  {group.items.map((item) => {
-                    const active = item.id === activeItemId;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onSelectItem(item)}
-                        style={{
+                  {group.items.map((item) => (
+                    <NavLink
+                      key={item.id}
+                      to={item.path}
+                      onClick={() => onSelectItem?.(item)}
+                      style={({ isActive }) => {
+                        const active = isActive || item.id === activeItemId;
+                        return {
                           textAlign: 'left',
                           padding: '5px 14px',
                           background: active ? 'var(--surface-elevated)' : 'transparent',
@@ -104,12 +105,14 @@ export const ToiSidebar: React.FC<ToiSidebarProps> = ({
                           borderLeft: active ? '2px solid var(--accent-primary)' : '2px solid transparent',
                           cursor: 'pointer',
                           fontSize: 12,
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
+                          textDecoration: 'none',
+                          display: 'block',
+                        };
+                      }}
+                    >
+                      {item.label}
+                    </NavLink>
+                  ))}
                 </div>
               )}
             </div>
