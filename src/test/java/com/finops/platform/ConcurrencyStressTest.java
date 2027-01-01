@@ -2,104 +2,113 @@ package com.finops.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.finops.platform.audit.AuditLogService;
-import com.finops.platform.common.BitemporalTimestamp;
-import com.finops.platform.execution.ExecutionStrategy;
-import com.finops.platform.execution.OrderExecutionService;
-import com.finops.platform.execution.OrderState;
-import com.finops.platform.ledger.LedgerReplayService;
-import com.finops.platform.ledger.Side;
-import com.finops.platform.ledger.TradeIngestionService;
-import com.finops.platform.referencedata.Account;
-import com.finops.platform.referencedata.AccountRepository;
-import com.finops.platform.referencedata.Counterparty;
-import com.finops.platform.referencedata.CounterpartyRepository;
-import com.finops.platform.referencedata.Instrument;
-import com.finops.platform.referencedata.InstrumentRepository;
+import com.finops.platform.chat.IbChatChannel;
+import com.finops.platform.chat.IbChatService;
+import com.finops.platform.execution.DemoExecutionVenueService;
+import com.finops.platform.reconciliation.ThreeFileReconciliationService;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.concurrent.CountDownLatch;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(TestUserBootstrap.class)
 class ConcurrencyStressTest {
 
     @Autowired
-    private TradeIngestionService tradeService;
+    private ThreeFileReconciliationService threeFileService;
 
     @Autowired
-    private LedgerReplayService replayService;
+    private DemoExecutionVenueService demoVenueService;
 
     @Autowired
-    private OrderExecutionService executionService;
-
-    @Autowired
-    private AuditLogService auditLogService;
-
-    @Autowired
-    private InstrumentRepository instrumentRepository;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private CounterpartyRepository counterpartyRepository;
+    private IbChatService ibChatService;
 
     @Test
-    void sustainsConcurrentTradeBookingsOrderSubmissionsAndAuditVerification() throws InterruptedException {
-        Instant t0 = Instant.parse("2026-12-16T12:00:00Z");
-        BitemporalTimestamp bt = new BitemporalTimestamp(t0, t0);
-        instrumentRepository.save(new Instrument("INST-CONC", "CONC", "US0000000099", "CASH_EQUITY", "USD", "US_CASH_EQUITY", bt));
-        accountRepository.save(new Account("ACC-CONC", "Concurrency Book", "USD", "TENANT-1", bt));
-        counterpartyRepository.save(new Counterparty("CP-CONC", "Concurrency Broker", "5493001KJTIIGC8Y1R88", bt));
+    void concurrentThreeFileReconciliationBatchesPreserveExactCounts() throws Exception {
+        String header = "tradeRef,accountId,instrumentId,side,quantity,price,currency\n";
+        String internalCsv = header + "TRD-1,ACC-1,AAPL,BUY,100,180.00,USD\nTRD-2,ACC-1,MSFT,SELL,50,400.00,USD\n";
+        String custodianCsv = header + "TRD-1,ACC-1,AAPL,BUY,100,180.00,USD\nTRD-2,ACC-1,MSFT,SELL,45,400.00,USD\n";
+        String clearingCsv = header + "TRD-1,ACC-1,AAPL,BUY,100,180.00,USD\nTRD-2,ACC-1,MSFT,SELL,50,400.00,USD\n";
 
         int threads = 8;
-        int opsPerThread = 5;
-        var pool = Executors.newFixedThreadPool(threads);
-        var latch = new CountDownLatch(threads);
-        AtomicInteger failures = new AtomicInteger(0);
-
-        for (int t = 0; t < threads; t++) {
-            final int tid = t;
-            pool.submit(() -> {
-                try {
-                    for (int i = 0; i < opsPerThread; i++) {
-                        tradeService.recordTrade(new TradeIngestionService.RecordTradeCommand(
-                                "TRD-CONC-" + tid + "-" + i, "ACC-CONC", "INST-CONC", "CP-CONC", Side.BUY,
-                                new BigDecimal("10"), new BigDecimal("100.00"), t0.plusSeconds(i), "CONC", null),
-                                "IDEM-CONC-" + tid + "-" + i, null, "trader1");
-
-                        var order = executionService.submitOrder(new OrderExecutionService.SubmitOrderCommand(
-                                "CLI-CONC-" + tid + "-" + i, "ACC-CONC", "INST-CONC", Side.BUY,
-                                new BigDecimal("10"), new BigDecimal("100.00"), new BigDecimal("100.00"),
-                                new BigDecimal("100.00"), BigDecimal.ZERO, ExecutionStrategy.DIRECT, "NASDAQ"), "trader1");
-                        if (order.getState() != OrderState.OPEN) {
-                            failures.incrementAndGet();
-                        }
-                    }
-                } catch (Exception e) {
-                    failures.incrementAndGet();
-                } finally {
-                    latch.countDown();
-                }
-            });
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Callable<ThreeFileReconciliationService.ThreeFileBatchResult>> tasks = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                final int idx = i;
+                tasks.add(() -> threeFileService.importAndReconcile(
+                        new MockMultipartFile("internalLedgerFile", "i.csv", "text/csv", internalCsv.getBytes(StandardCharsets.UTF_8)),
+                        new MockMultipartFile("custodianFile", "c.csv", "text/csv", custodianCsv.getBytes(StandardCharsets.UTF_8)),
+                        new MockMultipartFile("clearingFile", "cl.csv", "text/csv", clearingCsv.getBytes(StandardCharsets.UTF_8)),
+                        BigDecimal.ZERO,
+                        new BigDecimal("0.01"),
+                        "stress_actor_" + idx));
+            }
+            List<Future<ThreeFileReconciliationService.ThreeFileBatchResult>> futures = pool.invokeAll(tasks);
+            for (Future<ThreeFileReconciliationService.ThreeFileBatchResult> f : futures) {
+                var res = f.get();
+                assertThat(res.totalRecords()).isEqualTo(2);
+                assertThat(res.matchedCount()).isEqualTo(1);
+                assertThat(res.breakCount()).isEqualTo(1);
+            }
+        } finally {
+            pool.shutdown();
         }
-        assertThat(latch.await(30, TimeUnit.SECONDS)).isTrue();
-        pool.shutdown();
+    }
 
-        assertThat(failures.get()).isZero();
-        var positions = replayService.replayAccountPositions("ACC-CONC", t0.plusSeconds(60), Instant.now());
-        assertThat(positions).hasSize(1);
-        assertThat(positions.getFirst().netQuantity()).isEqualByComparingTo(String.valueOf(threads * opsPerThread * 10));
-        assertThat(auditLogService.verifyChain().valid()).isTrue();
+    @Test
+    void concurrentIbChatWritesPreserveAllMessages() throws Exception {
+        IbChatChannel channel = ibChatService.createChannel("TENANT-STRESS", "Stress Desk", "DESK", "stress_lead");
+        int threads = 10;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Callable<String>> tasks = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                final int idx = i;
+                tasks.add(() -> ibChatService.sendMessage(
+                        "TENANT-STRESS", channel.getChannelId(), "user_" + idx, "Msg " + idx, "AAPL").getMessageId());
+            }
+            List<Future<String>> futures = pool.invokeAll(tasks);
+            for (Future<String> f : futures) {
+                assertThat(f.get()).startsWith("MSG-");
+            }
+        } finally {
+            pool.shutdown();
+        }
+
+        var page = ibChatService.getMessages("TENANT-STRESS", channel.getChannelId(), PageRequest.of(0, 50));
+        assertThat(page.totalElements()).isEqualTo(threads);
+    }
+
+    @Test
+    void concurrentDemoVenueSlicingPreservesBigDecimalSumInvariant() throws Exception {
+        int threads = 16;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        BigDecimal targetQty = new BigDecimal("1234.5678");
+        try {
+            List<Callable<BigDecimal>> tasks = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                final String orderId = "ORD-STRESS-" + i;
+                tasks.add(() -> demoVenueService.computeDeterministicSlices(orderId, targetQty)
+                        .stream()
+                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+            }
+            for (Future<BigDecimal> f : pool.invokeAll(tasks)) {
+                assertThat(f.get()).isEqualByComparingTo("1234.56780000");
+            }
+        } finally {
+            pool.shutdown();
+        }
     }
 }
