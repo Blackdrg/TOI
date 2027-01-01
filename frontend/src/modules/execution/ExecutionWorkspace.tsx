@@ -65,7 +65,7 @@ export function ExecutionWorkspace({ apiClient, ticker, killSwitchActive, onKill
   ];
 
   return (
-    <div className="toi-workspace" data-testid={`mfe-execution-${ticker}`}>
+    <div className="toi-workspace" data-workspace-theme="execution" data-testid={`mfe-execution-${ticker}`}>
       <div className="toi-panel">
         <div className="toi-header-bar">
           <span>EXECUTION BLOTTER ({filtered.length})</span>

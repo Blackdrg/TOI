@@ -203,13 +203,18 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
           ))}
         </div>
 
-        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ fontSize: 11 }}>
-            <div style={{ fontWeight: 600 }}>{username}</div>
-            <div style={{ color: 'var(--text-secondary)' }}>Compliance · Admin</div>
+        <div style={{ borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
+            <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#ffffff', color: '#1f3a5f', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, flexShrink: 0 }}>
+              {username.slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div style={{ fontWeight: 600, color: '#ffffff' }}>{username}</div>
+              <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: 10 }}>Compliance · Admin</div>
+            </div>
           </div>
           {onLogout && (
-            <button type="button" className="fin-btn" onClick={onLogout}>
+            <button type="button" className="fin-btn" onClick={onLogout} style={{ width: '100%' }}>
               Logout
             </button>
           )}
@@ -220,10 +225,10 @@ export const SurveillanceAlertsView: React.FC<Props> = ({ apiClient, username = 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: 16 }}>
+            <h3 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
               {subView === 'alerts' ? 'Alerts' : subView === 'dashboard' ? 'Surveillance Dashboard' : 'Investigation Designer'}
             </h3>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
               Alerts Decoded, Investigations Simplified
             </div>
           </div>

@@ -72,7 +72,7 @@ export function OverviewWorkspace({ apiClient, connectionState, killSwitchActive
   }, 0);
 
   return (
-    <div className="fin-mfe-body" data-testid="mfe-overview">
+    <div className="fin-mfe-body" data-workspace-theme="overview" data-testid="mfe-overview">
       <div className="fin-order-row" style={{ justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <h4 style={{ margin: 0 }}>Institutional Operations Overview</h4>

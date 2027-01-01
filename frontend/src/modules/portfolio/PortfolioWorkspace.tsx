@@ -48,7 +48,7 @@ export function PortfolioWorkspace({ apiClient, mode, ticker }: PortfolioWorkspa
   ];
 
   return (
-    <div className="toi-workspace" data-testid={`mfe-${mode.toLowerCase()}-${ticker}`}>
+    <div className="toi-workspace" data-workspace-theme="portfolio" data-testid={`mfe-${mode.toLowerCase()}-${ticker}`}>
       <div className="toi-panel">
         <div className="toi-header-bar">
           <span>{mode === 'PORT' ? `PORTFOLIO: ${portfolioName}` : 'BITEMPORAL LEDGER POSITIONS'} ({positions.length})</span>

@@ -68,8 +68,48 @@ export const ReconciliationWorkbench: React.FC<Props> = ({ apiClient, username }
   const activeStep = exceptions.length === 0 && apiClient ? 4 : 3;
 
   return (
-    <div className="toi-workbench" data-testid="mfe-reconciliation">
-      <div className="toi-panel">
+    <div className="toi-workbench" data-workspace-theme="recon" data-testid="mfe-reconciliation" style={{ display: 'flex', minHeight: '100%' }}>
+      <aside
+        aria-label="Reconciliation Icon Rail"
+        data-testid="recon-icon-rail"
+        style={{
+          width: 56,
+          minWidth: 56,
+          background: 'var(--surface-panel)',
+          borderRight: '1px solid var(--border-subtle)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '12px 0',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 16 }}>
+          <span title="Home">🏠</span>
+          <span title="Funds">💼</span>
+          <span title="Monitor">📊</span>
+          <span title="Workflow">🔁</span>
+          <span title="Tools">🛠️</span>
+        </div>
+        <div
+          title={username}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: '50%',
+            background: 'var(--accent-primary)',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 11,
+            fontWeight: 700,
+          }}
+        >
+          {(username ?? 'OP').slice(0, 2).toUpperCase()}
+        </div>
+      </aside>
+      <div className="toi-panel" style={{ flex: 1, minWidth: 0 }}>
         <div className="toi-header-bar">
           <span>OPERATIONS TEAM REVIEW | RECONCILIATION · FUND-CORE</span>
           <div style={{ display: 'flex', gap: 6 }}>
