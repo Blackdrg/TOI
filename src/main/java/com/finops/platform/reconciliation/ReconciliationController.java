@@ -33,6 +33,7 @@ public class ReconciliationController {
     private final FailRiskModelService failRiskModelService;
     private final TenantAccessService tenantAccessService;
     private final UserManagementService userManagementService;
+    private final ThreeFileReconciliationService threeFileService;
 
     public ReconciliationController(
             ReconciliationEngineService engineService,
@@ -40,13 +41,28 @@ public class ReconciliationController {
             CashAndPositionReconciliationService statementReconService,
             FailRiskModelService failRiskModelService,
             TenantAccessService tenantAccessService,
-            UserManagementService userManagementService) {
+            UserManagementService userManagementService,
+            ThreeFileReconciliationService threeFileService) {
         this.engineService = engineService;
         this.exceptionRepository = exceptionRepository;
         this.statementReconService = statementReconService;
         this.failRiskModelService = failRiskModelService;
         this.tenantAccessService = tenantAccessService;
         this.userManagementService = userManagementService;
+        this.threeFileService = threeFileService;
+    }
+
+    @PostMapping(value = "/import-three-file", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('OPS_MAKER', 'OPS_CHECKER', 'ADMIN')")
+    public ThreeFileReconciliationService.ThreeFileBatchResult importThreeFile(
+            @org.springframework.web.bind.annotation.RequestParam("internalLedgerFile") org.springframework.web.multipart.MultipartFile internalLedgerFile,
+            @org.springframework.web.bind.annotation.RequestParam("custodianFile") org.springframework.web.multipart.MultipartFile custodianFile,
+            @org.springframework.web.bind.annotation.RequestParam("clearingFile") org.springframework.web.multipart.MultipartFile clearingFile,
+            @org.springframework.web.bind.annotation.RequestParam(value = "qtyTolerance", required = false) BigDecimal qtyTolerance,
+            @org.springframework.web.bind.annotation.RequestParam(value = "priceTolerance", required = false) BigDecimal priceTolerance,
+            Principal principal) {
+        return threeFileService.importAndReconcile(
+                internalLedgerFile, custodianFile, clearingFile, qtyTolerance, priceTolerance, principal.getName());
     }
 
     @PostMapping("/confirmations")

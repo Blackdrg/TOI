@@ -118,8 +118,11 @@ class ContainerIntegrationIT {
                 org.testcontainers.images.builder.Transferable.of("ISIN,US0378331005,2026-12-17T10:00:00Z,195.50\n"),
                 "/home/finops/upload/prices.csv");
 
+        var keyRes = SFTP.execInContainer("ssh-keygen", "-lf", "/etc/ssh/ssh_host_rsa_key.pub");
+        String sha256Fingerprint = keyRes.getStdout().trim().split("\\s+")[1];
+
         SftpConnectorService sftp = new SftpConnectorService(
-                SFTP.getHost(), SFTP.getMappedPort(22), "finops", "", "finopspass");
+                SFTP.getHost(), SFTP.getMappedPort(22), "finops", "", "finopspass", sha256Fingerprint);
         assertThat(sftp.listFiles("upload")).contains("prices.csv");
         byte[] downloaded = sftp.downloadFile("upload/prices.csv");
         assertThat(new String(downloaded, StandardCharsets.UTF_8)).contains("US0378331005");

@@ -1,6 +1,4 @@
 {
-  "status": "failed",
-  "failedTests": [
-    "8f9206fb64e745a9d86f-7493546d1ae458719147"
-  ]
+  "status": "passed",
+  "failedTests": []
 }

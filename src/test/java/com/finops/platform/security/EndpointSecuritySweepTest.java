@@ -161,7 +161,18 @@ class EndpointSecuritySweepTest {
             Map.entry("GET /api/v1/data/tickets", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/data/agreements", Rule.anyAuthenticated()),
             Map.entry("GET /api/v1/data/notifications", Rule.anyAuthenticated()),
-            Map.entry("GET /api/v1/surveillance/alerts", Rule.compliance())
+            Map.entry("GET /api/v1/surveillance/alerts", Rule.compliance()),
+            Map.entry("GET /api/v1/chat/channels", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/chat/channels", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/chat/channels/{channelId}/messages", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/chat/channels/{channelId}/messages", Rule.anyAuthenticated()),
+            Map.entry("GET /api/v1/execution/orders/paged", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/execution/orders/{orderId}/simulate-autofill", Rule.trader(false)),
+            Map.entry("POST /api/v1/reconciliation/import-three-file", Rule.opsMaker()),
+            Map.entry("POST /api/v1/ai/ask", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/ai/ask/stream", Rule.anyAuthenticated()),
+            Map.entry("POST /api/v1/tenants/provision", Rule.adminOnly(false)),
+            Map.entry("GET /api/v1/tenants/{tenantId}/metering", Rule.compliance())
     );
 
     @Autowired

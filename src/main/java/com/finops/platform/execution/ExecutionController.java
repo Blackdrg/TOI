@@ -27,23 +27,33 @@ public class ExecutionController {
     private final ExecutionAlgorithmEngine algoEngine;
     private final com.finops.platform.security.UserManagementService userManagementService;
     private final com.finops.platform.security.TenantAccessService tenantAccessService;
+    private final DemoExecutionVenueService demoVenueService;
 
     public ExecutionController(
             OrderExecutionService executionService,
             KillSwitchService killSwitchService,
             ExecutionAlgorithmEngine algoEngine,
             com.finops.platform.security.UserManagementService userManagementService,
-            com.finops.platform.security.TenantAccessService tenantAccessService) {
+            com.finops.platform.security.TenantAccessService tenantAccessService,
+            DemoExecutionVenueService demoVenueService) {
         this.executionService = executionService;
         this.killSwitchService = killSwitchService;
         this.algoEngine = algoEngine;
         this.userManagementService = userManagementService;
         this.tenantAccessService = tenantAccessService;
+        this.demoVenueService = demoVenueService;
     }
 
     @GetMapping("/orders")
     public java.util.List<ExecutionOrder> listOrders(org.springframework.security.core.Authentication auth) {
         return executionService.listOrders(auth.getName());
+    }
+
+    @GetMapping("/orders/paged")
+    public com.finops.platform.common.PageResult<ExecutionOrder> listOrdersPaged(
+            @org.springframework.data.web.PageableDefault(size = 25) org.springframework.data.domain.Pageable pageable,
+            org.springframework.security.core.Authentication auth) {
+        return com.finops.platform.common.PageResult.paginate(executionService.listOrders(auth.getName()), pageable);
     }
 
     @PostMapping("/orders")
@@ -54,7 +64,7 @@ public class ExecutionController {
             @org.springframework.web.bind.annotation.RequestHeader(value = "X-MFA-Code", required = false) Integer mfaCode,
             Principal principal) {
         userManagementService.assertMfaVerified(principal.getName(), mfaCode);
-        return executionService.submitOrder(
+        ExecutionOrder order = executionService.submitOrder(
                 new OrderExecutionService.SubmitOrderCommand(
                         req.clientOrderId(),
                         req.accountId(),
@@ -68,6 +78,10 @@ public class ExecutionController {
                         req.strategy(),
                         req.targetVenue()),
                 principal.getName());
+        if (demoVenueService.isAutoFillOnSubmit() && order.getState() != OrderState.REJECTED) {
+            demoVenueService.processOrderAutoFills(order.getOrderId(), principal.getName());
+        }
+        return order;
     }
 
     @PostMapping("/orders/{orderId}/fills")
@@ -78,6 +92,15 @@ public class ExecutionController {
             @Valid @RequestBody RecordFillRequest req,
             Principal principal) {
         return executionService.recordFill(orderId, req.venue(), req.quantity(), req.price(), principal.getName());
+    }
+
+    @PostMapping("/orders/{orderId}/simulate-autofill")
+    @PreAuthorize("hasAnyRole('TRADER', 'OPS_MAKER', 'ADMIN')")
+    public Map<String, Object> simulateAutoFill(
+            @PathVariable String orderId,
+            Principal principal) {
+        var reports = demoVenueService.processOrderAutoFills(orderId, principal.getName());
+        return Map.of("orderId", orderId, "fillCount", reports.size());
     }
 
     @PostMapping("/orders/{orderId}/cancel")
